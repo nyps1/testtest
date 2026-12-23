@@ -1,0 +1,9 @@
+{
+  "name": "gibsonfilm",
+  "options": {
+    "allow-unauthenticated": true,
+    "memory": "256Mi",
+    "cpu": "1",
+    "port": 8080
+  }
+}

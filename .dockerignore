@@ -1,0 +1,7 @@
+.git
+.gitignore
+.nojekyll
+README.md
+app.json
+Dockerfile
+.dockerignore

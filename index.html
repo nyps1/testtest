@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GibsonFilm — 3D Blueprint Entrance</title>
+  <meta name="description" content="GibsonFilm 攝影作品集：Canon A-1 與現場監督 28WB 3D 藍圖線稿進場與純粹攝影藝廊。" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f0e17'/><circle cx='16' cy='16' r='7' fill='none' stroke='%23ff8906' stroke-width='2.4'/></svg>" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="is-scroll-locked">
+  <div class="film-grain" aria-hidden="true"></div>
+
+  <!-- ======================================================================
+       STAGE 1–4: 3D Blueprint Camera Entrance -> Pure Photography Reveal
+       ====================================================================== -->
+  <section id="hero-stage" class="hero-stage" aria-label="3D Camera Blueprint Entrance">
+    <div id="ambient-rim" class="ambient-rim" aria-hidden="true"></div>
+
+    <canvas id="blueprint-canvas" class="blueprint-canvas" aria-label="Interactive 3D Technical Line-Art Camera"></canvas>
+
+    <!-- Minimal Top Camera Switcher (Camera Name Only) -->
+    <nav id="camera-switcher" class="camera-switcher is-visible" aria-label="Camera models">
+      <div class="pill-group" role="tablist" aria-label="Camera models">
+        <button class="cam-btn is-active" data-camera="canon-a1" type="button" role="tab" aria-selected="true">
+          <span>Canon A-1</span>
+        </button>
+        <button class="cam-btn" data-camera="genba-kantoku" type="button" role="tab" aria-selected="false">
+          <span>現場監督 28WB</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Pure Photo Stage (No simulated viewfinder HUD or camera telemetry) -->
+    <div id="viewfinder-stage" class="viewfinder-stage" aria-live="polite">
+      <div class="viewfinder-frame">
+        <div id="hero-photos-mount"></div>
+        <div id="mirror-blackout" class="mirror-blackout"></div>
+      </div>
+    </div>
+
+    <!-- Idle Prompt -->
+    <div id="idle-prompt" class="idle-prompt">
+      <button id="btn-enter-vf" class="enter-vf-btn" type="button">
+        <span>Enter Gallery</span>
+        <span aria-hidden="true">↓</span>
+      </button>
+      <p class="idle-hint-text">Scroll down to enter · Move cursor to inspect 3D</p>
+    </div>
+
+    <!-- Skip Intro Button -->
+    <button id="btn-skip" class="skip-btn" type="button">Skip →</button>
+
+    <!-- Settled Photo Header Overlay -->
+    <div id="done-hint" class="done-hint">
+      <h1 class="done-title">Personal Photo Hub</h1>
+      <div class="done-actions">
+        <a href="#archive-gallery" class="done-scroll-link">Scroll to Photos ↓</a>
+        <button id="btn-replay-full" class="done-replay-btn" type="button">↻ Replay Intro</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       Pure Photo Gallery (Photos Only — Zero Simulated Camera Info)
+       ====================================================================== -->
+  <section id="archive-gallery" class="gallery-section" aria-label="Photo Gallery">
+    <div id="gallery-grid" class="gallery-grid"></div>
+  </section>
+
+  <!-- Pure Photo Lightbox -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Photo Lightbox">
+    <button id="btn-lb-close" class="lightbox__close" type="button" aria-label="Close lightbox">✕</button>
+    <img id="lb-img" class="lightbox__img" src="" alt="" />
+  </div>
+
+  <script src="./blueprint-3d.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

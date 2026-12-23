@@ -1,0 +1,472 @@
+:root {
+  --color-bg: #0f0e17;
+  --color-bg-alt: #161521;
+  --color-bg-pure: #0a0910;
+  --color-text: #fffffe;
+  --color-text-secondary: #a7a9be;
+  --color-text-tertiary: #797a8c;
+  --color-accent: #ff8906;
+  --color-accent-light: rgba(255, 137, 6, 0.14);
+  --color-border: #2a2b3c;
+  --color-border-strong: #404258;
+  --font-serif: 'Playfair Display', 'Georgia', 'Noto Serif TC', serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Noto Sans TC', sans-serif;
+  --font-mono: 'SFMono-Regular', 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  overflow-x: hidden;
+}
+
+body.is-scroll-locked {
+  overflow: hidden;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.film-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  opacity: 0.04;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.45) 0.5px, transparent 0.5px);
+  background-size: 3px 3px;
+}
+
+.hero-stage {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--color-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ambient-rim {
+  position: absolute;
+  width: min(680px, 85vw);
+  height: min(500px, 65vh);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 137, 6, 0.12) 0%, rgba(120, 136, 184, 0.04) 48%, transparent 74%);
+  filter: blur(42px);
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.6s ease, transform 0.3s ease;
+}
+
+.blueprint-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  display: block;
+}
+
+/* Minimal Top Camera Switcher (Camera Names Only) */
+.camera-switcher {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.camera-switcher.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+.pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(22, 21, 33, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+}
+
+.cam-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.25s ease;
+}
+
+.cam-btn:hover {
+  color: var(--color-text);
+}
+
+.cam-btn.is-active {
+  background: var(--color-accent-light);
+  border-color: var(--color-accent);
+  color: var(--color-text);
+  box-shadow: 0 0 18px rgba(255, 137, 6, 0.22);
+}
+
+/* Pure Photo Reveal Stage */
+.viewfinder-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.55s ease;
+}
+
+.viewfinder-stage.is-visible {
+  opacity: 1;
+}
+
+.viewfinder-frame {
+  position: relative;
+  width: min(88vw, 1120px);
+  height: min(76vh, 720px);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #08080d;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.72);
+  transform: scale(0.24);
+  transition: transform 1.15s var(--ease-expo), border-color 0.4s ease;
+}
+
+.viewfinder-stage.is-expanded .viewfinder-frame {
+  transform: scale(1);
+}
+
+.viewfinder-stage.is-settled .viewfinder-frame {
+  transform: translate3d(0, -4.5vh, 0) scale(0.76);
+  border-color: rgba(255, 255, 255, 0.14);
+  transition: transform 1.1s var(--ease-expo);
+}
+
+.hero-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  filter: blur(8px) scale(1.03);
+  transition: opacity 0.45s ease, filter 0.7s ease;
+}
+
+.hero-photo.is-active {
+  opacity: 1;
+  filter: blur(0px) scale(1);
+}
+
+.mirror-blackout {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  background: #040407;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.06s linear;
+}
+
+.mirror-blackout.is-closed {
+  opacity: 1;
+}
+
+/* Idle Prompt */
+.idle-prompt {
+  position: absolute;
+  bottom: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+
+.idle-prompt.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.enter-vf-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 137, 6, 0.65);
+  background: rgba(255, 137, 6, 0.12);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: all 0.25s ease;
+}
+
+.enter-vf-btn:hover {
+  background: var(--color-accent);
+  color: #0f0e17;
+  box-shadow: 0 0 24px rgba(255, 137, 6, 0.35);
+}
+
+.idle-hint-text {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  opacity: 0.72;
+}
+
+.skip-btn {
+  position: absolute;
+  bottom: 28px;
+  right: 32px;
+  z-index: 35;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 14, 23, 0.78);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.25s ease;
+}
+
+.skip-btn.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.skip-btn:hover {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+}
+
+/* Settled Done Actions */
+.done-hint {
+  position: absolute;
+  bottom: 5vh;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  text-align: center;
+  padding: 0 20px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.85s ease 0.2s;
+}
+
+.done-hint.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.done-title {
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 4.8vw, 3.3rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 14px;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.65);
+}
+
+.done-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.done-scroll-link {
+  color: var(--color-accent);
+  text-decoration: none;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.done-replay-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-secondary);
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.done-replay-btn:hover {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+}
+
+/* Pure Photo Gallery (Photos Only) */
+.gallery-section {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 72px 32px 110px;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.photo-card {
+  position: relative;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--color-bg-pure);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  transition: transform 0.35s var(--ease-expo), border-color 0.25s ease;
+}
+
+.photo-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 137, 6, 0.45);
+}
+
+.photo-card__media {
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  background: var(--color-bg-pure);
+}
+
+.photo-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.6s var(--ease-expo);
+}
+
+.photo-card:hover .photo-card__img {
+  transform: scale(1.035);
+}
+
+/* Pure Lightbox */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(10, 9, 16, 0.95);
+  backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.lightbox.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.lightbox__img {
+  max-width: min(92vw, 1180px);
+  max-height: 86vh;
+  object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+}
+
+.lightbox__close {
+  position: fixed;
+  top: 24px;
+  right: 28px;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-strong);
+  background: rgba(22, 21, 33, 0.85);
+  color: var(--color-text);
+  cursor: pointer;
+  font-size: 15px;
+}
+
+@media (max-width: 960px) {
+  .gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .camera-switcher { top: 16px; }
+  .cam-btn { padding: 7px 14px; font-size: 0.76rem; }
+  .gallery-section { padding: 52px 16px 80px; }
+  .gallery-grid { grid-template-columns: 1fr; gap: 16px; }
+  .viewfinder-frame { width: 92vw; height: 64vh; }
+}
