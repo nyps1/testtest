@@ -4,12 +4,12 @@
   'use strict';
 
   function createBlueprint3DEngine(canvas) {
-    const gl = canvas.getContext('webgl', { antialias: true, alpha: true }) ||
-               canvas.getContext('experimental-webgl', { antialias: true, alpha: true });
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false }) ||
+               canvas.getContext('experimental-webgl', { antialias: true, alpha: true, premultipliedAlpha: false });
     if (!gl) return null;
 
     // -------------------------------------------------------------------------
-    // 1. Shaders — 2-Pass Matte Depth Occluder + 3-Tier Blueprint 3D Line Shader
+    // 1. Shaders — 2-Pass Depth Occluder + Black-Ink Technical Line Shader
     // -------------------------------------------------------------------------
     const occVS = `
       attribute vec3 aPos;
@@ -30,7 +30,7 @@
     const lineVS = `
       attribute vec3 aPos;
       attribute float aOrder;
-      attribute float aTier; // 0 = Primary white contour, 1 = Cool-silver detail, 2 = Amber accent (#ff8906)
+      attribute float aTier; // 0 = Primary jet-black contour, 1 = Fine graphite detail, 2 = Bold ink accent
       uniform mat4 uProj;
       uniform mat4 uView;
       varying float vOrder;
@@ -58,13 +58,13 @@
       void main() {
         if (vOrder > uProgress) discard;
 
-        float tip = smoothstep(uProgress - 0.07, uProgress, vOrder) * step(uProgress, 1.08);
-        float depthCue = clamp(1.16 - (vDepth - 3.5) * 0.052, 0.62, 1.0);
+        float tip = smoothstep(uProgress - 0.06, uProgress, vOrder) * step(uProgress, 1.08);
+        float depthCue = clamp(1.14 - (vDepth - 3.5) * 0.048, 0.58, 1.0);
 
-        vec3 primaryCol = vec3(0.96, 0.97, 1.00);
-        vec3 detailCol  = vec3(0.68, 0.72, 0.84);
-        vec3 accentCol  = vec3(1.00, 0.54, 0.03);
-        vec3 sparkCol   = vec3(1.00, 0.78, 0.45);
+        vec3 primaryCol = vec3(0.04, 0.04, 0.04);
+        vec3 detailCol  = vec3(0.18, 0.18, 0.18);
+        vec3 accentCol  = vec3(0.00, 0.00, 0.00);
+        vec3 nibCol     = vec3(0.00, 0.00, 0.00);
 
         vec3 col = primaryCol;
         float alpha = 0.94 * depthCue;
@@ -74,13 +74,13 @@
           alpha = 0.94 * depthCue;
         } else if (vTier < 1.5) {
           col = detailCol;
-          alpha = 0.57 * depthCue;
+          alpha = 0.48 * depthCue;
         } else {
-          col = mix(accentCol, sparkCol, uRearGlow * 0.35);
-          alpha = min(1.0, (0.96 + uRearGlow * 0.04) * depthCue);
+          col = accentCol;
+          alpha = min(1.0, (0.98 + uRearGlow * 0.02) * depthCue);
         }
 
-        col = mix(col, sparkCol, tip * 0.92);
+        col = mix(col, nibCol, tip * 0.9);
         alpha = max(alpha, tip);
 
         gl_FragColor = vec4(col, alpha * uOpacity);
@@ -1015,19 +1015,21 @@
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
 
-      // Pass 1: Matte Hidden-Line Occluder (#0f0e17)
+      // Pass 1: Depth-Only Hidden-Line Occluder (Pure #ffffff Paper Background)
       gl.useProgram(occProg);
+      gl.colorMask(false, false, false, false);
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(1.6, 1.8);
       gl.uniformMatrix4fv(gl.getUniformLocation(occProg, 'uProj'), false, proj);
       gl.uniformMatrix4fv(gl.getUniformLocation(occProg, 'uView'), false, view);
-      gl.uniform4f(gl.getUniformLocation(occProg, 'uOccColor'), 0.0588, 0.0549, 0.0902, lineOpacity);
+      gl.uniform4f(gl.getUniformLocation(occProg, 'uOccColor'), 1.0, 1.0, 1.0, 1.0);
       const oPos = gl.getAttribLocation(occProg, 'aPos');
       gl.bindBuffer(gl.ARRAY_BUFFER, m.triBuf);
       gl.enableVertexAttribArray(oPos);
       gl.vertexAttribPointer(oPos, 3, gl.FLOAT, false, 0, 0);
       gl.drawArrays(gl.TRIANGLES, 0, m.triCount);
       gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.colorMask(true, true, true, true);
 
       // Pass 2: 3-Tier Blueprint 3D Engineering Lines
       gl.useProgram(lineProg);

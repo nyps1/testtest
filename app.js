@@ -2,14 +2,16 @@
   'use strict';
 
   const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com/nyps1/GibsonFilm/main/public';
-  const BATCH_SIZE = 36;
-  const PRODUCTS_BATCH = 12;
+  const THUMBS_BATCH_SIZE = 60;
+  const PRINTS_BATCH_SIZE = 12;
 
   const HERO_MEDIA = [
-    { src: './images/hero-1.webp', alt: 'Photo 1', pal: ['#1e2738', '#5a4a42', '#c97c4b'] },
-    { src: './images/hero-2.webp', alt: 'Photo 2', pal: ['#16222e', '#3d5364', '#a89b84'] },
-    { src: './images/hero-3.webp', alt: 'Photo 3', pal: ['#1d2b24', '#4a5d43', '#b98552'] }
+    { src: './images/hero-1.webp', alt: 'Photo 1' },
+    { src: './images/hero-2.webp', alt: 'Photo 2' },
+    { src: './images/hero-3.webp', alt: 'Photo 3' }
   ];
+
+  const PRICE_MATRIX = { a5: 480, a4: 780, a3: 1200, a2: 1800 };
 
   function encodePhotoUrl(rawUrl) {
     if (!rawUrl || typeof rawUrl !== 'string') return '';
@@ -25,20 +27,6 @@
     return encoded;
   }
 
-  function makePureFallback(palette) {
-    const c = document.createElement('canvas');
-    c.width = 960;
-    c.height = 640;
-    const ctx = c.getContext('2d');
-    const g = ctx.createLinearGradient(0, 0, 960, 640);
-    g.addColorStop(0, palette[0]);
-    g.addColorStop(0.55, palette[1]);
-    g.addColorStop(1, palette[2]);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 960, 640);
-    return c.toDataURL('image/jpeg', 0.85);
-  }
-
   function shuffleArray(list) {
     const arr = list.slice();
     for (let i = arr.length - 1; i > 0; i--) {
@@ -50,36 +38,11 @@
     return arr;
   }
 
-  function getBaseHeight() {
-    const w = window.innerWidth;
-    if (w <= 600) return 150;
-    if (w <= 1024) return 220;
-    return 280;
-  }
-
   const $ = (id) => document.getElementById(id);
 
-  // Header & Navigation elements
-  const headerSentinel = $('header-sentinel');
-  const appHeader = $('app-header');
-  const btnMobileMenu = $('btn-mobile-menu');
-  const mobileMenu = $('mobile-menu');
-  const btnFloatingTop = $('btn-floating-top');
-  const footerYear = $('footer-year');
-  const adminTrigger = $('admin-trigger');
-
-  // View containers
-  const views = {
-    gallery: $('view-gallery'),
-    about: $('view-about'),
-    products: $('view-products'),
-    admin: $('view-admin')
-  };
-
-  // Hero / Route B 3D Entrance elements
-  const heroStage = $('hero-stage');
+  // Stage 1: 3D Camera Intro elements
+  const introStage = $('intro-stage');
   const canvas = $('blueprint-canvas');
-  const ambientRim = $('ambient-rim');
   const switcherEl = $('camera-switcher');
   const vfStage = $('viewfinder-stage');
   const mirrorBlackout = $('mirror-blackout');
@@ -87,88 +50,99 @@
   const idlePrompt = $('idle-prompt');
   const btnEnterVf = $('btn-enter-vf');
   const btnSkip = $('btn-skip');
-  const doneHint = $('done-hint');
-  const btnScrollGallery = $('btn-scroll-gallery');
-  const btnReplayFull = $('btn-replay-full');
 
-  // Gallery & Infinite Scroll elements
-  const archiveGallery = $('archive-gallery');
-  const categoryFilterList = $('category-filter-list');
-  const galleryHeading = $('gallery-heading');
-  const galleryCount = $('gallery-count');
-  const galleryGrid = $('gallery-grid');
-  const galleryEmpty = $('gallery-empty');
-  const gallerySentinel = $('gallery-sentinel');
-  const galleryLoader = $('gallery-loader');
-  const galleryLoaderText = $('gallery-loader-text');
-  const btnLoadMore = $('btn-load-more');
-  const galleryEnd = $('gallery-end');
-  const galleryEndText = $('gallery-end-text');
-  const btnGalleryTop = $('btn-gallery-top');
+  // Stage 2: Jack Davison Monograph Viewer elements
+  const photoStage = $('photo-stage');
+  const photoFrame = $('photo-frame');
+  const photoThumb = $('photo-thumb');
+  const photoMain = $('photo-main');
+  const mobileCaption = $('mobile-caption');
+  const jdCursor = $('jd-cursor');
+  const jdCursorLabel = $('jd-cursor-label');
 
-  // Lightbox elements
-  const lightbox = $('lightbox');
-  const lightboxStage = $('lightbox-stage');
-  const lbImg = $('lb-img');
-  const btnLbClose = $('btn-lb-close');
-  const btnLbPrev = $('btn-lb-prev');
-  const btnLbNext = $('btn-lb-next');
+  // Bottom Navigation (Index — Thumbs)
+  const mainHeader = $('main-header');
+  const btnOpenIndex = $('btn-open-index');
+  const btnOpenThumbs = $('btn-open-thumbs');
 
-  // Products elements
-  const productsPhotoGrid = $('products-photo-grid');
-  const btnProductsMore = $('btn-products-more');
-  const productsConfig = $('products-config');
-  const productsPreviewImg = $('products-preview-img');
-  const productsPhotoName = $('products-photo-name');
-  const productsSizePills = $('products-size-pills');
-  const productsFinishPills = $('products-finish-pills');
-  const productsPrice = $('products-price');
+  // Thumbs Contact Sheet Overlay
+  const thumbsOverlay = $('thumbs-overlay');
+  const thumbsScroll = $('thumbs-scroll');
+  const thumbsGrid = $('thumbs-grid');
+  const thumbsSentinel = $('thumbs-sentinel');
+  const thumbsStatus = $('thumbs-status');
+  const thumbsSeriesTitle = $('thumbs-series-title');
+  const btnCloseThumbs = $('btn-close-thumbs');
+
+  // Right-Half Index Drawer
+  const indexDrawer = $('index-drawer');
+  const indexBackdrop = $('index-backdrop');
+  const btnCloseIndex = $('btn-close-index');
+  const btnReplayCamera = $('btn-replay-camera');
+  const worksList = $('works-list');
+  const footerYear = $('footer-year');
+  const adminTrigger = $('admin-trigger');
+
+  const tabs = {
+    works: $('tab-works'),
+    about: $('tab-about'),
+    prints: $('tab-prints'),
+    admin: $('tab-admin')
+  };
+
+  // Prints elements
+  const printsPreviewImg = $('prints-preview-img');
+  const printsPhotoName = $('prints-photo-name');
+  const printsSizePills = $('prints-size-pills');
+  const printsFinishPills = $('prints-finish-pills');
+  const printsPrice = $('prints-price');
   const btnOrderPrint = $('btn-order-print');
+  const printsPhotoGrid = $('prints-photo-grid');
+  const btnPrintsMore = $('btn-prints-more');
 
   // Admin elements
   const adminDropzone = $('admin-dropzone');
   const adminFileInput = $('admin-file-input');
   const adminGlobalSection = $('admin-global-section');
-  const adminQueueSection = $('admin-queue-section');
   const adminGenerateSection = $('admin-generate-section');
-  const adminEmpty = $('admin-empty');
   const adminGlobalCat = $('admin-global-cat');
   const adminGlobalCam = $('admin-global-cam');
   const adminQueueEl = $('admin-queue');
-  const adminQueueBadge = $('admin-queue-badge');
   const btnAdminDownload = $('btn-admin-download');
 
   if (footerYear) footerYear.textContent = String(new Date().getFullYear());
 
   // =========================================================================
-  // 1. Global State
+  // 1. State
   // =========================================================================
   const state = {
     allPhotos: [],
     discoverPhotos: [],
     categories: [],
-    activeCategory: 'random',
-    filteredPhotos: [],
-    renderedCount: 0,
-    isLoadingBatch: false,
-    currentView: 'gallery',
-    hasCompletedIntro: false,
-    lightboxOpen: false,
-    lightboxIndex: 0,
-    // Products state
-    productsVisibleCount: PRODUCTS_BATCH,
-    selectedProductPhoto: null,
+    categoryCounts: {},
+    activeSeriesId: 'random',
+    activeSeriesName: 'Discover',
+    activePhotos: [],
+    currentIndex: 0,
+    // Overlays
+    introActive: true,
+    thumbsOpen: false,
+    thumbsRendered: 0,
+    thumbsLoading: false,
+    indexOpen: false,
+    activeIndexTab: 'works',
+    // Prints
+    printsVisibleCount: PRINTS_BATCH_SIZE,
+    selectedPrintPhoto: null,
     selectedSize: 'a4',
     selectedFinish: 'matte',
-    // Admin queue
+    // Admin
     adminQueue: [],
     adminIdCounter: 0
   };
 
-  const PRICE_MATRIX = { a5: 480, a4: 780, a3: 1200, a2: 1800 };
-
   // =========================================================================
-  // 2. Route B 3D Blueprint Engine & Entrance Sequence
+  // 2. Stage 1 — 3D Black-Ink Camera Entrance
   // =========================================================================
   const engine = window.createBlueprint3DEngine ? window.createBlueprint3DEngine(canvas) : null;
 
@@ -195,7 +169,7 @@
       filter.Q.setValueAtTime(1.4, now);
 
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.setValueAtTime(0.14, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
 
       noise.connect(filter);
@@ -205,18 +179,10 @@
     } catch (_) {}
   }
 
-  // Mount Pure Hero Photos (Zero Simulated Camera Overlays)
   heroPhotosMount.innerHTML = HERO_MEDIA.map((h, i) => `
     <img class="hero-photo" data-hero-idx="${i}" src="${h.src}" alt="${h.alt}" />
   `).join('');
   const heroImgs = Array.from(heroPhotosMount.querySelectorAll('.hero-photo'));
-  heroImgs.forEach((img, i) => {
-    img.addEventListener('error', () => {
-      if (img.dataset.fb) return;
-      img.dataset.fb = '1';
-      img.src = makePureFallback(HERO_MEDIA[i].pal);
-    });
-  });
 
   let animState = 'drawing';
   let timers = [];
@@ -236,17 +202,17 @@
     heroImgs.forEach((img, i) => img.classList.toggle('is-active', i === idx));
   }
 
-  function triggerShutterFlash(callback) {
+  function triggerShutterFlash(cb) {
     mirrorBlackout.classList.add('is-closed');
     playShutterSound();
     schedule(() => {
-      if (callback) callback();
+      if (cb) cb();
       mirrorBlackout.classList.remove('is-closed');
-    }, 125);
+    }, 115);
   }
 
   function startEntranceSequence() {
-    if (state.currentView !== 'gallery') return;
+    if (!state.introActive) return;
     if (animState !== 'idle' && animState !== 'drawing') return;
     clearAllTimers();
     animState = 'flipping';
@@ -259,50 +225,55 @@
 
     schedule(() => {
       animState = 'zooming';
-      ambientRim.style.opacity = '0.2';
       if (engine) engine.startZoomIntoViewfinder();
       vfStage.classList.add('is-visible');
       requestAnimationFrame(() => vfStage.classList.add('is-expanded'));
-    }, 1050);
+    }, 1000);
 
     schedule(() => {
       animState = 'slideshow';
       triggerShutterFlash(() => showHeroSlide(0));
-      schedule(() => triggerShutterFlash(() => showHeroSlide(1)), 1250);
-      schedule(() => triggerShutterFlash(() => showHeroSlide(2)), 2500);
-      schedule(() => finishIntro(), 3750);
-    }, 2050);
+      schedule(() => triggerShutterFlash(() => showHeroSlide(1)), 1150);
+      schedule(() => triggerShutterFlash(() => showHeroSlide(2)), 2300);
+      schedule(() => finishIntro(), 3350);
+    }, 1950);
   }
 
   function finishIntro() {
     clearAllTimers();
     animState = 'done';
-    state.hasCompletedIntro = true;
+    state.introActive = false;
     if (engine) engine.setDone();
 
     btnSkip.classList.remove('is-visible');
     idlePrompt.classList.remove('is-visible');
     switcherEl.classList.remove('is-visible');
     mirrorBlackout.classList.remove('is-closed');
-    vfStage.classList.add('is-visible', 'is-expanded', 'is-settled');
-    showHeroSlide(HERO_MEDIA.length - 1);
 
-    doneHint.classList.add('is-visible');
-    document.body.classList.remove('is-scroll-locked');
+    document.body.classList.remove('is-intro-active');
+    introStage.classList.add('is-hidden');
+    schedule(() => {
+      if (!state.introActive) {
+        introStage.hidden = true;
+      }
+    }, 680);
 
-    // Ensure gallery batch check runs once unlocked
-    requestAnimationFrame(() => checkSentinelVisibility());
+    fitCurrentPhotoFrame();
   }
 
-  function resetTo3DIntro() {
+  function replayCameraIntro() {
+    closeIndex();
+    closeThumbs();
+    hideCursor();
     clearAllTimers();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    document.body.classList.add('is-scroll-locked');
 
+    state.introActive = true;
     animState = 'drawing';
-    ambientRim.style.opacity = '1';
-    vfStage.classList.remove('is-visible', 'is-expanded', 'is-settled');
-    doneHint.classList.remove('is-visible');
+    document.body.classList.add('is-intro-active');
+    introStage.hidden = false;
+    requestAnimationFrame(() => introStage.classList.remove('is-hidden'));
+
+    vfStage.classList.remove('is-visible', 'is-expanded');
     btnSkip.classList.remove('is-visible');
     idlePrompt.classList.remove('is-visible');
     switcherEl.classList.add('is-visible');
@@ -313,53 +284,28 @@
 
   if (engine) {
     engine.onDrawComplete(() => {
-      if (animState === 'drawing' && state.currentView === 'gallery') {
+      if (animState === 'drawing' && state.introActive) {
         animState = 'idle';
         idlePrompt.classList.add('is-visible');
       }
     });
   }
 
-  heroStage.addEventListener('mousemove', (e) => {
-    if (state.currentView !== 'gallery') return;
+  introStage.addEventListener('mousemove', (e) => {
+    if (!state.introActive) return;
     if (animState !== 'idle' && animState !== 'drawing') return;
     const nx = (e.clientX / window.innerWidth) * 2 - 1;
     const ny = (e.clientY / window.innerHeight) * 2 - 1;
     if (engine) engine.setMouse(nx, ny);
-    ambientRim.style.transform = `translate3d(${(-nx * 26).toFixed(1)}px, ${(-ny * 22).toFixed(1)}px, 0)`;
   });
 
-  heroStage.addEventListener('mouseleave', () => {
+  introStage.addEventListener('mouseleave', () => {
     if (engine) engine.setMouse(0, 0);
-    ambientRim.style.transform = 'translate3d(0, 0, 0)';
   });
-
-  window.addEventListener('wheel', (e) => {
-    if (state.currentView === 'gallery' && (animState === 'idle' || animState === 'drawing') && e.deltaY > 12) {
-      e.preventDefault();
-      startEntranceSequence();
-    }
-  }, { passive: false });
-
-  let touchStartY = 0;
-  window.addEventListener('touchstart', (e) => {
-    touchStartY = e.touches[0].clientY;
-  }, { passive: true });
-
-  window.addEventListener('touchmove', (e) => {
-    if (state.currentView === 'gallery' && (animState === 'idle' || animState === 'drawing') && touchStartY - e.touches[0].clientY > 18) {
-      e.preventDefault();
-      startEntranceSequence();
-    }
-  }, { passive: false });
 
   btnEnterVf.addEventListener('click', startEntranceSequence);
   btnSkip.addEventListener('click', finishIntro);
-  btnReplayFull.addEventListener('click', resetTo3DIntro);
-  btnScrollGallery.addEventListener('click', (e) => {
-    e.preventDefault();
-    archiveGallery.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
+  btnReplayCamera.addEventListener('click', replayCameraIntro);
 
   document.querySelectorAll('.cam-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -369,427 +315,524 @@
         b.classList.toggle('is-active', active);
         b.setAttribute('aria-selected', String(active));
       });
-      resetTo3DIntro();
+      replayCameraIntro();
       if (engine) engine.setCamera(id);
     });
   });
 
   // =========================================================================
-  // 3. Continuous Infinite-Scroll Gallery (All 1,548 Photographs)
+  // 3. Stage 2 — Jack Davison Single-Photo Monograph Viewer
   // =========================================================================
-  let cardRevealObserver = null;
-  let sentinelObserver = null;
+  let currentPhotoAspect = 1.5;
 
-  function initObservers() {
-    if ('IntersectionObserver' in window) {
-      cardRevealObserver = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('is-revealed');
-              cardRevealObserver.unobserve(entry.target);
-            }
-          });
-        },
-        { rootMargin: '0px 0px 80px 0px', threshold: 0.02 }
-      );
+  function fitCurrentPhotoFrame() {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const isMobile = vw <= 640;
 
-      sentinelObserver = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting && state.currentView === 'gallery') {
-              renderNextBatch();
-            }
-          });
-        },
-        { rootMargin: '900px 0px 900px 0px', threshold: 0 }
-      );
-      sentinelObserver.observe(gallerySentinel);
+    // Exact Jack Davison vertical symmetry: 100px top + 100px bottom on desktop
+    const availH = Math.max(200, isMobile ? vh - 148 : vh - 200);
+    const availW = Math.max(200, isMobile ? vw - 40 : vw - 120);
+    const ar = currentPhotoAspect || 1.5;
 
-      if (headerSentinel) {
-        const headerObs = new IntersectionObserver(
-          ([entry]) => {
-            appHeader.classList.toggle('app-header--scrolled', !entry.isIntersecting);
-          },
-          { threshold: 0 }
-        );
-        headerObs.observe(headerSentinel);
-      }
+    let w = availH * ar;
+    let h = availH;
+
+    if (w > availW) {
+      w = availW;
+      h = availW / ar;
     }
+
+    photoFrame.style.width = `${Math.round(w)}px`;
+    photoFrame.style.height = `${Math.round(h)}px`;
   }
 
-  function updateGalleryStatus() {
-    const total = state.filteredPhotos.length;
-    const loaded = state.renderedCount;
-    const hasMore = loaded < total;
-
-    galleryEmpty.hidden = total > 0;
-    galleryLoader.hidden = !hasMore;
-    btnLoadMore.hidden = !hasMore;
-    galleryEnd.hidden = hasMore || total === 0;
-
-    if (hasMore) {
-      galleryLoaderText.textContent = `Showing ${loaded.toLocaleString()} of ${total.toLocaleString()} photographs · Scroll for more`;
-    } else if (total > 0) {
-      galleryEndText.textContent = `All ${total.toLocaleString()} photographs loaded`;
-    }
+  function updateCursorText() {
+    const total = state.activePhotos.length;
+    const num = total > 0 ? state.currentIndex + 1 : 0;
+    const label = `${state.activeSeriesName} - ${num}/${total}`;
+    jdCursorLabel.textContent = label;
+    mobileCaption.textContent = label;
   }
 
-  function createPhotoCardElement(photo, indexInFiltered) {
-    const baseH = getBaseHeight();
-    const ar = Number(photo.aspectRatio) || 1.5;
-
-    const item = document.createElement('div');
-    item.className = 'gallery-grid__item';
-    item.dataset.ar = String(ar);
-    item.style.flexGrow = String(ar);
-    item.style.flexBasis = `${(baseH * ar).toFixed(1)}px`;
-    item.style.height = `${baseH}px`;
-
-    const card = document.createElement('article');
-    card.className = 'photo-card';
-    card.tabIndex = 0;
-    card.setAttribute('role', 'button');
-    card.setAttribute('aria-label', `View photograph ${indexInFiltered + 1}`);
-
-    const wrap = document.createElement('div');
-    wrap.className = 'photo-card__image-wrapper';
-
-    let thumbEl = null;
-    if (photo.thumb) {
-      thumbEl = document.createElement('img');
-      thumbEl.className = 'photo-card__thumb';
-      thumbEl.src = photo.thumb;
-      thumbEl.alt = '';
-      thumbEl.setAttribute('aria-hidden', 'true');
-      wrap.appendChild(thumbEl);
-    }
-
-    const img = document.createElement('img');
-    img.className = 'photo-card__full';
-    img.src = photo.src;
-    img.alt = photo.title || 'Photograph';
-    img.loading = 'lazy';
-    img.decoding = 'async';
-
-    const markLoaded = () => {
-      img.classList.add('photo-card__full--visible');
-      if (thumbEl) thumbEl.classList.add('photo-card__thumb--hidden');
-    };
-    img.addEventListener('load', markLoaded);
-    if (img.complete && img.naturalWidth > 0) markLoaded();
-
-    wrap.appendChild(img);
-    card.appendChild(wrap);
-    item.appendChild(card);
-
-    const open = () => openLightbox(indexInFiltered);
-    card.addEventListener('click', open);
-    card.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        open();
+  function preloadAround(idx) {
+    const total = state.activePhotos.length;
+    if (total <= 1) return;
+    [1, 2, -1].forEach((offset) => {
+      const p = state.activePhotos[(idx + offset + total) % total];
+      if (p && p.src) {
+        const img = new Image();
+        img.src = p.src;
       }
     });
-
-    if (cardRevealObserver) {
-      cardRevealObserver.observe(card);
-    } else {
-      card.classList.add('is-revealed');
-    }
-
-    return item;
   }
 
-  function renderNextBatch() {
-    if (state.isLoadingBatch) return;
-    if (state.renderedCount >= state.filteredPhotos.length) {
-      updateGalleryStatus();
+  let renderToken = 0;
+
+  function renderCurrentPhoto() {
+    const photo = state.activePhotos[state.currentIndex];
+    if (!photo) return;
+
+    const token = ++renderToken;
+    currentPhotoAspect = Number(photo.aspectRatio) || 1.5;
+    fitCurrentPhotoFrame();
+    updateCursorText();
+
+    // Instant LQIP base64 placeholder
+    if (photo.thumb) {
+      photoThumb.src = photo.thumb;
+      photoThumb.classList.remove('is-hidden');
+    } else {
+      photoThumb.src = '';
+      photoThumb.classList.add('is-hidden');
+    }
+
+    photoMain.classList.remove('is-loaded');
+
+    const loader = new Image();
+    loader.decoding = 'async';
+    loader.onload = () => {
+      if (token !== renderToken) return;
+      if (loader.naturalWidth && loader.naturalHeight) {
+        currentPhotoAspect = loader.naturalWidth / loader.naturalHeight;
+        fitCurrentPhotoFrame();
+      }
+      photoMain.src = photo.src;
+      photoMain.alt = photo.title || 'Photograph';
+      requestAnimationFrame(() => {
+        if (token !== renderToken) return;
+        photoMain.classList.add('is-loaded');
+        photoThumb.classList.add('is-hidden');
+      });
+    };
+    loader.src = photo.src;
+
+    preloadAround(state.currentIndex);
+    highlightCurrentThumb();
+  }
+
+  function nextPhoto() {
+    const total = state.activePhotos.length;
+    if (total <= 1) return;
+    state.currentIndex = (state.currentIndex + 1) % total;
+    renderCurrentPhoto();
+  }
+
+  function prevPhoto() {
+    const total = state.activePhotos.length;
+    if (total <= 1) return;
+    state.currentIndex = (state.currentIndex - 1 + total) % total;
+    renderCurrentPhoto();
+  }
+
+  // Click on Monograph Stage: left 28% = previous, right 72% = next
+  photoStage.addEventListener('click', (e) => {
+    if (state.introActive || state.indexOpen || state.thumbsOpen) return;
+    if (e.clientX < window.innerWidth * 0.28) {
+      prevPhoto();
+    } else {
+      nextPhoto();
+    }
+  });
+
+  // Mouse wheel navigation (on Intro -> enters Gallery; on Monograph Stage -> flips frames smoothly)
+  let lastWheelTime = 0;
+  window.addEventListener('wheel', (e) => {
+    if (state.introActive) {
+      if ((animState === 'idle' || animState === 'drawing') && e.deltaY > 12) {
+        e.preventDefault();
+        startEntranceSequence();
+      }
       return;
     }
 
-    state.isLoadingBatch = true;
-    const start = state.renderedCount;
-    const end = Math.min(start + BATCH_SIZE, state.filteredPhotos.length);
+    if (state.indexOpen || state.thumbsOpen) return;
+
+    const now = performance.now();
+    if (Math.abs(e.deltaY) < 14 || now - lastWheelTime < 280) return;
+    lastWheelTime = now;
+
+    if (e.deltaY > 0) nextPhoto();
+    else prevPhoto();
+  }, { passive: false });
+
+  // Touch swipe navigation (Intro swipe up -> enter; Photo stage swipe left/right -> next/prev)
+  let touchX = 0;
+  let touchY = 0;
+  window.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    touchX = e.touches[0].clientX;
+    touchY = e.touches[0].clientY;
+  }, { passive: true });
+
+  window.addEventListener('touchmove', (e) => {
+    if (!state.introActive || e.touches.length !== 1) return;
+    if ((animState === 'idle' || animState === 'drawing') && touchY - e.touches[0].clientY > 18) {
+      e.preventDefault();
+      startEntranceSequence();
+    }
+  }, { passive: false });
+
+  photoStage.addEventListener('touchend', (e) => {
+    if (state.introActive || state.indexOpen || state.thumbsOpen) return;
+    if (!e.changedTouches || e.changedTouches.length === 0) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    const dy = e.changedTouches[0].clientY - touchY;
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 42) {
+      if (dx < 0) nextPhoto();
+      else prevPhoto();
+    }
+  }, { passive: true });
+
+  // =========================================================================
+  // 4. Floating mix-blend-mode: difference Cursor (Jack Davison Signature)
+  // =========================================================================
+  const isTouchDevice = () => window.matchMedia('(hover: none)').matches || window.innerWidth <= 640;
+
+  function hideCursor() {
+    jdCursor.classList.remove('is-visible');
+    photoStage.classList.remove('has-custom-cursor');
+  }
+
+  photoStage.addEventListener('mousemove', (e) => {
+    if (state.introActive || state.indexOpen || state.thumbsOpen || isTouchDevice()) {
+      hideCursor();
+      return;
+    }
+
+    // Revert to standard pointer over bottom navigation area
+    const headerRect = mainHeader.getBoundingClientRect();
+    if (e.clientY >= headerRect.top) {
+      hideCursor();
+      return;
+    }
+
+    photoStage.classList.add('has-custom-cursor');
+    jdCursor.classList.add('is-visible');
+
+    const labelW = jdCursor.offsetWidth || 200;
+    let x = e.clientX + 12;
+    if (x + labelW > window.innerWidth - 16) {
+      x = Math.max(16, e.clientX - labelW - 12);
+    }
+    const y = e.clientY - 14;
+    jdCursor.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  });
+
+  photoStage.addEventListener('mouseleave', hideCursor);
+  mainHeader.addEventListener('mouseenter', hideCursor);
+
+  window.addEventListener('resize', () => {
+    fitCurrentPhotoFrame();
+  });
+
+  // =========================================================================
+  // 5. Full-Screen White Contact Sheet Overlay (Thumbs — Infinite Scroll)
+  // =========================================================================
+  let thumbsObserver = null;
+
+  function initThumbsObserver() {
+    if (!('IntersectionObserver' in window)) return;
+    thumbsObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && state.thumbsOpen) {
+            renderNextThumbsBatch();
+          }
+        });
+      },
+      { root: thumbsScroll, rootMargin: '250px 0px 250px 0px', threshold: 0 }
+    );
+    thumbsObserver.observe(thumbsSentinel);
+  }
+
+  function updateThumbsStatus() {
+    const total = state.activePhotos.length;
+    const loaded = state.thumbsRendered;
+    if (total === 0) {
+      thumbsStatus.textContent = 'No photographs';
+    } else if (loaded < total) {
+      thumbsStatus.textContent = `${loaded.toLocaleString()} / ${total.toLocaleString()} — Scroll for more`;
+    } else {
+      thumbsStatus.textContent = `${total.toLocaleString()} photographs`;
+    }
+  }
+
+  function renderNextThumbsBatch() {
+    if (state.thumbsLoading) return;
+    if (state.thumbsRendered >= state.activePhotos.length) {
+      updateThumbsStatus();
+      return;
+    }
+
+    state.thumbsLoading = true;
+    const start = state.thumbsRendered;
+    const end = Math.min(start + THUMBS_BATCH_SIZE, state.activePhotos.length);
     const frag = document.createDocumentFragment();
 
     for (let i = start; i < end; i++) {
-      frag.appendChild(createPhotoCardElement(state.filteredPhotos[i], i));
-    }
+      const p = state.activePhotos[i];
+      const ar = Number(p.aspectRatio) || 1.5;
 
-    galleryGrid.appendChild(frag);
-    state.renderedCount = end;
-    state.isLoadingBatch = false;
-    updateGalleryStatus();
-  }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'thumb-cell' + (i === state.currentIndex ? ' is-current' : '');
+      btn.dataset.idx = String(i);
+      btn.setAttribute('aria-label', `Frame ${i + 1}`);
 
-  function checkSentinelVisibility() {
-    if (state.currentView !== 'gallery') return;
-    if (state.renderedCount >= state.filteredPhotos.length) return;
-    const rect = gallerySentinel.getBoundingClientRect();
-    if (rect.top <= window.innerHeight + 900) {
-      renderNextBatch();
-    }
-  }
+      const box = document.createElement('div');
+      box.className = 'thumb-box';
+      box.style.paddingTop = `${((1 / ar) * 100).toFixed(2)}%`;
 
-  function updateGridItemHeights() {
-    const baseH = getBaseHeight();
-    galleryGrid.querySelectorAll('.gallery-grid__item').forEach((item) => {
-      const ar = Number(item.dataset.ar) || 1.5;
-      item.style.flexBasis = `${(baseH * ar).toFixed(1)}px`;
-      item.style.height = `${baseH}px`;
-    });
-  }
+      let lqip = null;
+      if (p.thumb) {
+        lqip = document.createElement('img');
+        lqip.className = 'thumb-lqip';
+        lqip.src = p.thumb;
+        lqip.alt = '';
+        lqip.setAttribute('aria-hidden', 'true');
+        box.appendChild(lqip);
+      }
 
-  function renderCategoryPills() {
-    const existing = categoryFilterList.querySelectorAll('.category-filter__pill');
-    if (existing.length === state.categories.length + 1) {
-      existing.forEach((btn) => {
-        const active = state.activeCategory === btn.dataset.catId;
-        btn.classList.toggle('category-filter__pill--active', active);
-        btn.setAttribute('aria-selected', String(active));
-      });
-      return;
-    }
+      const full = document.createElement('img');
+      full.className = 'thumb-full';
+      full.src = p.src;
+      full.alt = p.title || `Photograph ${i + 1}`;
+      full.loading = 'lazy';
+      full.decoding = 'async';
 
-    const pills = [
-      { id: 'random', name: 'Discover' },
-      ...state.categories
-    ];
+      const onLoaded = () => {
+        full.classList.add('is-loaded');
+        if (lqip) lqip.classList.add('is-hidden');
+      };
+      full.addEventListener('load', onLoaded);
+      if (full.complete && full.naturalWidth > 0) onLoaded();
 
-    categoryFilterList.innerHTML = pills.map((cat) => {
-      const active = state.activeCategory === cat.id;
-      return `
-        <li class="category-filter__item" role="presentation">
-          <button
-            type="button"
-            role="tab"
-            class="category-filter__pill ${active ? 'category-filter__pill--active' : ''}"
-            data-cat-id="${cat.id}"
-            aria-selected="${active}"
-          >${cat.name}</button>
-        </li>
-      `;
-    }).join('');
+      box.appendChild(full);
+      btn.appendChild(box);
 
-    categoryFilterList.querySelectorAll('.category-filter__pill').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const id = btn.dataset.catId;
-        selectCategory(id, true);
+        state.currentIndex = i;
+        renderCurrentPhoto();
+        closeThumbs();
       });
-    });
-  }
 
-  function selectCategory(categoryId, allowReshuffle) {
-    if (categoryId === 'random' && state.activeCategory === 'random' && allowReshuffle) {
-      state.discoverPhotos = shuffleArray(state.allPhotos);
-    }
-    state.activeCategory = categoryId || 'random';
-
-    if (state.activeCategory === 'random' || state.activeCategory === 'all') {
-      state.filteredPhotos = state.discoverPhotos;
-      galleryHeading.textContent = 'Gallery';
-    } else {
-      state.filteredPhotos = state.allPhotos.filter((p) => p.category === state.activeCategory);
-      const cat = state.categories.find((c) => c.id === state.activeCategory);
-      galleryHeading.textContent = cat ? cat.name : state.activeCategory;
+      frag.appendChild(btn);
     }
 
-    const total = state.filteredPhotos.length;
-    galleryCount.textContent = `${total.toLocaleString()} photograph${total !== 1 ? 's' : ''}`;
-
-    // Reset grid and load first batch
-    galleryGrid.innerHTML = '';
-    state.renderedCount = 0;
-    renderCategoryPills();
-    renderNextBatch();
+    thumbsGrid.appendChild(frag);
+    state.thumbsRendered = end;
+    state.thumbsLoading = false;
+    updateThumbsStatus();
   }
 
-  btnLoadMore.addEventListener('click', renderNextBatch);
-  btnGalleryTop.addEventListener('click', () => {
-    archiveGallery.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
+  function highlightCurrentThumb() {
+    thumbsGrid.querySelectorAll('.thumb-cell.is-current').forEach((el) => el.classList.remove('is-current'));
+    const match = thumbsGrid.querySelector(`.thumb-cell[data-idx="${state.currentIndex}"]`);
+    if (match) match.classList.add('is-current');
+  }
 
-  // Backup scroll listener for continuous infinite scroll & floating back-to-top
-  window.addEventListener('scroll', () => {
-    btnFloatingTop.classList.toggle('is-visible', window.scrollY > 900);
-    checkSentinelVisibility();
+  function resetThumbsGrid() {
+    thumbsGrid.innerHTML = '';
+    state.thumbsRendered = 0;
+    thumbsSeriesTitle.textContent = `${state.activeSeriesName} (${state.activePhotos.length})`;
+  }
+
+  function openThumbs() {
+    closeIndex();
+    hideCursor();
+    state.thumbsOpen = true;
+    thumbsOverlay.hidden = false;
+    thumbsSeriesTitle.textContent = `${state.activeSeriesName} (${state.activePhotos.length})`;
+
+    if (state.thumbsRendered === 0) {
+      renderNextThumbsBatch();
+    }
+    highlightCurrentThumb();
+  }
+
+  function closeThumbs() {
+    state.thumbsOpen = false;
+    thumbsOverlay.hidden = true;
+  }
+
+  thumbsScroll.addEventListener('scroll', () => {
+    if (!state.thumbsOpen) return;
+    if (thumbsScroll.scrollTop + thumbsScroll.clientHeight >= thumbsScroll.scrollHeight - 350) {
+      renderNextThumbsBatch();
+    }
   }, { passive: true });
 
-  btnFloatingTop.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-
-  let resizeTimer = null;
-  window.addEventListener('resize', () => {
-    if (resizeTimer) clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(updateGridItemHeights, 120);
-  });
+  btnOpenThumbs.addEventListener('click', openThumbs);
+  btnCloseThumbs.addEventListener('click', closeThumbs);
 
   // =========================================================================
-  // 4. Pure Fullscreen Lightbox (Prev / Next / Keyboard / Swipe / Preload)
+  // 6. Right-Half White Index Drawer (Works / About / Prints / Admin)
   // =========================================================================
-  function preloadAdjacent(index) {
-    const total = state.filteredPhotos.length;
-    if (total <= 1) return;
-    const prevIdx = (index - 1 + total) % total;
-    const nextIdx = (index + 1) % total;
-    [prevIdx, nextIdx].forEach((idx) => {
-      const photo = state.filteredPhotos[idx];
-      if (photo && photo.src) {
-        const pre = new Image();
-        pre.src = photo.src;
-      }
+  const indexBodyEl = document.querySelector('.index-body');
+
+  function setIndexTab(tabName) {
+    state.activeIndexTab = tabName;
+    if (indexBodyEl) indexBodyEl.scrollTop = 0;
+    Object.keys(tabs).forEach((key) => {
+      const active = key === tabName;
+      tabs[key].hidden = !active;
+      tabs[key].classList.toggle('is-active', active);
+    });
+    document.querySelectorAll('.index-nav__tab[data-tab]').forEach((btn) => {
+      const active = btn.dataset.tab === tabName;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+
+    if (tabName === 'prints') {
+      syncSelectedPrintPhoto();
+      renderPrintsGrid();
+    } else if (tabName === 'admin') {
+      populateAdminCategories();
+      renderAdminQueue();
+    }
+  }
+
+  function openIndex(tabName) {
+    closeThumbs();
+    hideCursor();
+    state.indexOpen = true;
+    indexDrawer.hidden = false;
+    setIndexTab(tabName || state.activeIndexTab || 'works');
+  }
+
+  function closeIndex() {
+    state.indexOpen = false;
+    indexDrawer.hidden = true;
+  }
+
+  function renderWorksList() {
+    const items = [];
+    const discActive = state.activeSeriesId === 'random';
+    items.push(`
+      <li>
+        <button type="button" class="works-item ${discActive ? 'is-active' : ''}" data-series-id="random">
+          <span>Discover (Shuffle All)</span>
+          <span class="works-item__count">${state.allPhotos.length}</span>
+        </button>
+      </li>
+      <li class="works-divider" aria-hidden="true"></li>
+    `);
+
+    state.categories.forEach((cat) => {
+      const count = state.categoryCounts[cat.id] || 0;
+      const active = state.activeSeriesId === cat.id;
+      items.push(`
+        <li>
+          <button type="button" class="works-item ${active ? 'is-active' : ''}" data-series-id="${cat.id}">
+            <span>${cat.name}</span>
+            <span class="works-item__count">${count}</span>
+          </button>
+        </li>
+      `);
+    });
+
+    worksList.innerHTML = items.join('');
+    worksList.querySelectorAll('.works-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.seriesId;
+        selectSeries(id, true);
+        closeIndex();
+      });
     });
   }
 
-  function renderLightboxPhoto() {
-    const photo = state.filteredPhotos[state.lightboxIndex];
-    if (!photo) return;
-    lbImg.src = photo.src;
-    lbImg.alt = photo.title || 'Photograph';
-    const multi = state.filteredPhotos.length > 1;
-    btnLbPrev.hidden = !multi;
-    btnLbNext.hidden = !multi;
-    preloadAdjacent(state.lightboxIndex);
-  }
-
-  function openLightbox(index) {
-    if (index < 0 || index >= state.filteredPhotos.length) return;
-    state.lightboxOpen = true;
-    state.lightboxIndex = index;
-    renderLightboxPhoto();
-    lightbox.classList.add('is-open');
-    document.body.style.overflow = 'hidden';
-  }
-
-  function closeLightbox() {
-    state.lightboxOpen = false;
-    lightbox.classList.remove('is-open');
-    document.body.style.overflow = '';
-  }
-
-  function prevLightboxPhoto() {
-    const total = state.filteredPhotos.length;
-    if (total <= 1) return;
-    state.lightboxIndex = (state.lightboxIndex - 1 + total) % total;
-    renderLightboxPhoto();
-  }
-
-  function nextLightboxPhoto() {
-    const total = state.filteredPhotos.length;
-    if (total <= 1) return;
-    state.lightboxIndex = (state.lightboxIndex + 1) % total;
-    renderLightboxPhoto();
-  }
-
-  btnLbClose.addEventListener('click', closeLightbox);
-  btnLbPrev.addEventListener('click', (e) => { e.stopPropagation(); prevLightboxPhoto(); });
-  btnLbNext.addEventListener('click', (e) => { e.stopPropagation(); nextLightboxPhoto(); });
-  lightbox.addEventListener('click', (e) => {
-    if (e.target === lightbox) closeLightbox();
-  });
-
-  let lbSwipeX = 0, lbSwipeY = 0, lbSwiping = false;
-  lightboxStage.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse') return;
-    lbSwipeX = e.clientX;
-    lbSwipeY = e.clientY;
-    lbSwiping = true;
-  });
-  lightboxStage.addEventListener('pointerup', (e) => {
-    if (!lbSwiping) return;
-    lbSwiping = false;
-    const dx = e.clientX - lbSwipeX;
-    const dy = e.clientY - lbSwipeY;
-    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50) {
-      if (dx < 0) nextLightboxPhoto();
-      else prevLightboxPhoto();
+  function selectSeries(seriesId, allowReshuffle) {
+    if (seriesId === 'random' && state.activeSeriesId === 'random' && allowReshuffle) {
+      state.discoverPhotos = shuffleArray(state.allPhotos);
     }
-  });
-  lightboxStage.addEventListener('pointercancel', () => { lbSwiping = false; });
 
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      if (state.lightboxOpen) closeLightbox();
-      closeMobileMenu();
-      return;
+    state.activeSeriesId = seriesId || 'random';
+    if (state.activeSeriesId === 'random' || state.activeSeriesId === 'all') {
+      state.activeSeriesName = 'Discover';
+      state.activePhotos = state.discoverPhotos;
+    } else {
+      const cat = state.categories.find((c) => c.id === state.activeSeriesId);
+      state.activeSeriesName = cat ? cat.name : state.activeSeriesId;
+      state.activePhotos = state.allPhotos.filter((p) => p.category === state.activeSeriesId);
     }
-    if (!state.lightboxOpen) return;
-    if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      prevLightboxPhoto();
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      nextLightboxPhoto();
-    }
+
+    state.currentIndex = 0;
+    resetThumbsGrid();
+    renderWorksList();
+    renderCurrentPhoto();
+  }
+
+  btnOpenIndex.addEventListener('click', () => openIndex('works'));
+  btnCloseIndex.addEventListener('click', closeIndex);
+  indexBackdrop.addEventListener('click', closeIndex);
+
+  document.querySelectorAll('.index-nav__tab[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setIndexTab(btn.dataset.tab));
   });
 
   // =========================================================================
-  // 5. Restored Products View (Fine Art Prints Configurator)
+  // 7. Restored Prints Configurator inside Index Drawer
   // =========================================================================
-  function updateProductPrice() {
+  function updatePrintPrice() {
     const price = PRICE_MATRIX[state.selectedSize] || 780;
-    productsPrice.textContent = `NT$ ${price.toLocaleString()}`;
+    printsPrice.textContent = `NT$ ${price.toLocaleString()}`;
   }
 
-  function renderProductsGrid() {
-    const list = state.allPhotos.slice(0, state.productsVisibleCount);
-    if (list.length === 0) {
-      productsPhotoGrid.innerHTML = '<p style="color:var(--color-paragraph)">Loading photographs…</p>';
-      btnProductsMore.hidden = true;
-      return;
-    }
+  function syncSelectedPrintPhoto() {
+    const photo = state.selectedPrintPhoto || state.activePhotos[state.currentIndex] || state.allPhotos[0];
+    if (!photo) return;
+    state.selectedPrintPhoto = photo;
+    printsPreviewImg.src = photo.src;
+    printsPreviewImg.alt = photo.title || 'Selected photograph';
+    printsPhotoName.textContent = photo.title || `${state.activeSeriesName} #${state.currentIndex + 1}`;
+  }
 
-    productsPhotoGrid.innerHTML = list.map((p) => {
-      const selected = state.selectedProductPhoto && state.selectedProductPhoto.id === p.id;
+  function renderPrintsGrid() {
+    const list = state.allPhotos.slice(0, state.printsVisibleCount);
+    printsPhotoGrid.innerHTML = list.map((p) => {
+      const sel = state.selectedPrintPhoto && state.selectedPrintPhoto.id === p.id;
       return `
-        <button type="button" class="products-photo-card ${selected ? 'is-selected' : ''}" data-prod-id="${p.id}">
-          <img src="${p.src}" alt="${p.title || ''}" class="products-photo-card__img" loading="lazy" />
-          <div class="products-photo-card__overlay">
-            <span class="products-photo-card__select-label">${selected ? '✓ Selected' : 'Select'}</span>
-          </div>
+        <button type="button" class="prints-thumb ${sel ? 'is-selected' : ''}" data-print-id="${p.id}">
+          <img src="${p.src}" alt="${p.title || ''}" loading="lazy" />
         </button>
       `;
     }).join('');
 
-    productsPhotoGrid.querySelectorAll('.products-photo-card').forEach((btn) => {
+    printsPhotoGrid.querySelectorAll('.prints-thumb').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const id = Number(btn.dataset.prodId);
-        const photo = state.allPhotos.find((p) => p.id === id);
-        if (!photo) return;
-        state.selectedProductPhoto = photo;
-        productsPreviewImg.src = photo.src;
-        productsPreviewImg.alt = photo.title || 'Selected photograph';
-        productsPhotoName.textContent = photo.title || 'Untitled';
-        productsConfig.hidden = false;
-        renderProductsGrid();
-        productsConfig.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const id = Number(btn.dataset.printId);
+        const found = state.allPhotos.find((p) => p.id === id);
+        if (!found) return;
+        state.selectedPrintPhoto = found;
+        syncSelectedPrintPhoto();
+        renderPrintsGrid();
       });
     });
 
-    btnProductsMore.hidden = state.productsVisibleCount >= state.allPhotos.length;
+    btnPrintsMore.hidden = state.printsVisibleCount >= state.allPhotos.length;
   }
 
-  btnProductsMore.addEventListener('click', () => {
-    state.productsVisibleCount += PRODUCTS_BATCH;
-    renderProductsGrid();
+  btnPrintsMore.addEventListener('click', () => {
+    state.printsVisibleCount += PRINTS_BATCH_SIZE;
+    renderPrintsGrid();
   });
 
-  productsSizePills.querySelectorAll('[data-size]').forEach((btn) => {
+  printsSizePills.querySelectorAll('[data-size]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.selectedSize = btn.dataset.size;
-      productsSizePills.querySelectorAll('[data-size]').forEach((b) => {
+      printsSizePills.querySelectorAll('[data-size]').forEach((b) => {
         b.classList.toggle('is-active', b.dataset.size === state.selectedSize);
       });
-      updateProductPrice();
+      updatePrintPrice();
     });
   });
 
-  productsFinishPills.querySelectorAll('[data-finish]').forEach((btn) => {
+  printsFinishPills.querySelectorAll('[data-finish]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.selectedFinish = btn.dataset.finish;
-      productsFinishPills.querySelectorAll('[data-finish]').forEach((b) => {
+      printsFinishPills.querySelectorAll('[data-finish]').forEach((b) => {
         b.classList.toggle('is-active', b.dataset.finish === state.selectedFinish);
       });
     });
@@ -800,80 +843,56 @@
   });
 
   // =========================================================================
-  // 6. Restored Admin View (Batch Upload & photos.json Generator)
+  // 8. Restored Admin Uploader (Hidden Triple-Click Trigger in About)
   // =========================================================================
-  function getAdminCategoryOptions() {
-    if (state.categories.length > 0) return state.categories;
-    return [
-      { id: 'landscape', name: 'Landscape' },
-      { id: 'portrait', name: 'Portrait' },
-      { id: 'street', name: 'Street' },
-      { id: 'travel', name: 'Travel' }
-    ];
+  function getAdminCats() {
+    return state.categories.length > 0
+      ? state.categories
+      : [{ id: 'landscape', name: 'Landscape' }, { id: 'street', name: 'Street' }];
   }
 
-  function populateAdminGlobalCategories() {
-    const cats = getAdminCategoryOptions();
+  function populateAdminCategories() {
+    const cats = getAdminCats();
     adminGlobalCat.innerHTML = '<option value="">— keep individual —</option>' +
       cats.map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
   }
 
   function renderAdminQueue() {
-    const hasItems = state.adminQueue.length > 0;
-    adminGlobalSection.hidden = !hasItems;
-    adminQueueSection.hidden = !hasItems;
-    adminGenerateSection.hidden = !hasItems;
-    adminEmpty.hidden = hasItems;
-
-    if (!hasItems) {
+    const has = state.adminQueue.length > 0;
+    adminGlobalSection.hidden = !has;
+    adminGenerateSection.hidden = !has;
+    if (!has) {
       adminQueueEl.innerHTML = '';
       return;
     }
 
-    adminQueueBadge.textContent = `${state.adminQueue.length} photo${state.adminQueue.length > 1 ? 's' : ''}`;
-    const cats = getAdminCategoryOptions();
-
+    const cats = getAdminCats();
     adminQueueEl.innerHTML = state.adminQueue.map((item, idx) => `
-      <div class="admin-queue-item" data-q-idx="${idx}">
-        <img src="${item.previewUrl}" alt="${item.filename}" class="admin-queue-item__thumb" />
-        <div class="admin-queue-item__fields">
-          <div class="admin-field">
-            <label class="admin-field__label">Title</label>
-            <input class="admin-field__input" type="text" data-field="title" value="${item.title.replace(/"/g, '&quot;')}" />
-          </div>
-          <div class="admin-field-row">
-            <div class="admin-field">
-              <label class="admin-field__label">Category</label>
-              <select class="admin-field__select" data-field="category">
-                ${cats.map((c) => `<option value="${c.id}" ${item.category === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
-              </select>
-            </div>
-            <div class="admin-field">
-              <label class="admin-field__label">Camera</label>
-              <select class="admin-field__select" data-field="camera">
-                <option value="canon-a1" ${item.camera === 'canon-a1' ? 'selected' : ''}>Canon A1</option>
-                <option value="genba-kantoku" ${item.camera === 'genba-kantoku' ? 'selected' : ''}>GENBA KANTOKU</option>
-                <option value="fuji-s700" ${item.camera === 'fuji-s700' ? 'selected' : ''}>Fuji S700</option>
-              </select>
-            </div>
+      <div class="admin-row" data-q="${idx}">
+        <img src="${item.previewUrl}" alt="${item.filename}" />
+        <div class="admin-row__fields">
+          <input type="text" data-f="title" value="${item.title.replace(/"/g, '&quot;')}" />
+          <div class="admin-row__sub">
+            <select data-f="category">
+              ${cats.map((c) => `<option value="${c.id}" ${item.category === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
+            </select>
+            <select data-f="camera">
+              <option value="canon-a1" ${item.camera === 'canon-a1' ? 'selected' : ''}>Canon A1</option>
+              <option value="genba-kantoku" ${item.camera === 'genba-kantoku' ? 'selected' : ''}>GENBA KANTOKU</option>
+              <option value="fuji-s700" ${item.camera === 'fuji-s700' ? 'selected' : ''}>Fuji S700</option>
+            </select>
           </div>
         </div>
-        <button type="button" class="admin-queue-item__remove" data-remove="${idx}" aria-label="Remove">✕</button>
+        <button type="button" class="admin-row__rm" data-rm="${idx}" aria-label="Remove">✕</button>
       </div>
     `).join('');
 
-    adminQueueEl.querySelectorAll('.admin-queue-item').forEach((row) => {
-      const idx = Number(row.dataset.qIdx);
-      row.querySelector('[data-field="title"]').addEventListener('input', (e) => {
-        state.adminQueue[idx].title = e.target.value;
-      });
-      row.querySelector('[data-field="category"]').addEventListener('change', (e) => {
-        state.adminQueue[idx].category = e.target.value;
-      });
-      row.querySelector('[data-field="camera"]').addEventListener('change', (e) => {
-        state.adminQueue[idx].camera = e.target.value;
-      });
-      row.querySelector('[data-remove]').addEventListener('click', () => {
+    adminQueueEl.querySelectorAll('.admin-row').forEach((row) => {
+      const idx = Number(row.dataset.q);
+      row.querySelector('[data-f="title"]').addEventListener('input', (e) => { state.adminQueue[idx].title = e.target.value; });
+      row.querySelector('[data-f="category"]').addEventListener('change', (e) => { state.adminQueue[idx].category = e.target.value; });
+      row.querySelector('[data-f="camera"]').addEventListener('change', (e) => { state.adminQueue[idx].camera = e.target.value; });
+      row.querySelector('[data-rm]').addEventListener('click', () => {
         URL.revokeObjectURL(state.adminQueue[idx].previewUrl);
         state.adminQueue.splice(idx, 1);
         renderAdminQueue();
@@ -881,16 +900,16 @@
     });
   }
 
-  function addAdminFiles(fileList) {
-    const defaultCat = getAdminCategoryOptions()[0]?.id || 'landscape';
-    for (const file of fileList) {
+  function addAdminFiles(files) {
+    const defCat = getAdminCats()[0]?.id || 'landscape';
+    for (const file of files) {
       if (!file.type.startsWith('image/')) continue;
       state.adminQueue.push({
-        id: `upload-${++state.adminIdCounter}`,
+        id: `up-${++state.adminIdCounter}`,
         file,
         filename: file.name,
         title: file.name.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' '),
-        category: adminGlobalCat.value || defaultCat,
+        category: adminGlobalCat.value || defCat,
         camera: adminGlobalCam.value || 'canon-a1',
         previewUrl: URL.createObjectURL(file)
       });
@@ -907,15 +926,14 @@
     addAdminFiles(e.dataTransfer.files);
   });
   adminFileInput.addEventListener('change', (e) => addAdminFiles(e.target.files));
-
   adminGlobalCat.addEventListener('change', () => {
     if (!adminGlobalCat.value) return;
-    state.adminQueue.forEach((item) => { item.category = adminGlobalCat.value; });
+    state.adminQueue.forEach((i) => { i.category = adminGlobalCat.value; });
     renderAdminQueue();
   });
   adminGlobalCam.addEventListener('change', () => {
     if (!adminGlobalCam.value) return;
-    state.adminQueue.forEach((item) => { item.camera = adminGlobalCam.value; });
+    state.adminQueue.forEach((i) => { i.camera = adminGlobalCam.value; });
     renderAdminQueue();
   });
 
@@ -926,7 +944,7 @@
       return copy;
     });
     const maxSort = existing.reduce((max, p) => Math.max(max, p.sortOrder || 0), 0);
-    const newEntries = state.adminQueue.map((item, idx) => {
+    const added = state.adminQueue.map((item, idx) => {
       const webpName = item.filename.replace(/\s+/g, '-').toLowerCase().replace(/\.[^.]+$/, '.webp');
       const sortOrder = maxSort + idx + 1;
       return {
@@ -942,11 +960,7 @@
         sortOrder
       };
     });
-    const merged = {
-      categories: getAdminCategoryOptions(),
-      photos: [...existing, ...newEntries]
-    };
-    const blob = new Blob([JSON.stringify(merged, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ categories: getAdminCats(), photos: [...existing, ...added] }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -955,101 +969,74 @@
     URL.revokeObjectURL(url);
   });
 
-  // Hidden triple-click footer trigger -> #/admin
+  // Triple-click hidden admin trigger
   let adminClicks = 0;
-  let adminClickTimer = null;
+  let adminTimer = null;
   if (adminTrigger) {
     adminTrigger.addEventListener('contextmenu', (e) => e.preventDefault());
     adminTrigger.addEventListener('click', () => {
       adminClicks++;
       if (adminClicks === 1) {
-        adminClickTimer = setTimeout(() => { adminClicks = 0; }, 1000);
+        adminTimer = setTimeout(() => { adminClicks = 0; }, 1000);
       } else if (adminClicks >= 3) {
-        clearTimeout(adminClickTimer);
+        clearTimeout(adminTimer);
         adminClicks = 0;
-        window.location.hash = '#/admin';
+        setIndexTab('admin');
       }
     });
   }
 
   // =========================================================================
-  // 7. Hash SPA Router & Mobile Navigation
+  // 9. Global Keyboard Shortcuts & Hash Deep Links
   // =========================================================================
-  function closeMobileMenu() {
-    mobileMenu.hidden = true;
-    btnMobileMenu.classList.remove('app-header__hamburger--active');
-    btnMobileMenu.setAttribute('aria-expanded', 'false');
-  }
+  window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) {
+      return;
+    }
 
-  btnMobileMenu.addEventListener('click', () => {
-    const willOpen = mobileMenu.hidden;
-    mobileMenu.hidden = !willOpen;
-    btnMobileMenu.classList.toggle('app-header__hamburger--active', willOpen);
-    btnMobileMenu.setAttribute('aria-expanded', String(willOpen));
+    if (e.key === 'Escape') {
+      if (state.indexOpen) closeIndex();
+      else if (state.thumbsOpen) closeThumbs();
+      else if (state.introActive) finishIntro();
+      return;
+    }
+
+    if (state.introActive || state.indexOpen || state.thumbsOpen) return;
+
+    if (e.key === 'ArrowRight' || e.key === ' ') {
+      e.preventDefault();
+      nextPhoto();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      prevPhoto();
+    } else if (e.key === 't' || e.key === 'T') {
+      openThumbs();
+    } else if (e.key === 'i' || e.key === 'I') {
+      openIndex('works');
+    }
   });
 
-  function setActiveView(viewName) {
-    state.currentView = viewName;
-    closeMobileMenu();
-    if (state.lightboxOpen) closeLightbox();
-
-    Object.keys(views).forEach((key) => {
-      const active = key === viewName;
-      views[key].hidden = !active;
-      views[key].classList.toggle('is-active', active);
-    });
-
-    document.querySelectorAll('[data-nav]').forEach((link) => {
-      const target = link.dataset.nav;
-      link.classList.toggle('is-active', target === viewName);
-    });
-
-    const titles = {
-      gallery: 'Gibson Film | Photography Gallery',
-      about: 'About Me | Gibson Film',
-      products: 'Products | Gibson Film',
-      admin: 'Admin | Gibson Film'
-    };
-    document.title = titles[viewName] || titles.gallery;
-
-    if (viewName !== 'gallery') {
-      clearAllTimers();
-      document.body.classList.remove('is-scroll-locked');
-      window.scrollTo({ top: 0, behavior: 'auto' });
-      if (viewName === 'products') renderProductsGrid();
-      if (viewName === 'admin') {
-        populateAdminGlobalCategories();
-        renderAdminQueue();
-      }
-    } else {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-      if (state.hasCompletedIntro) {
-        finishIntro();
-      } else if (animState === 'drawing' || animState === 'idle') {
-        document.body.classList.add('is-scroll-locked');
-      }
+  function checkInitialHash() {
+    const h = (window.location.hash || '').replace(/^#/, '');
+    if (h === '/about') {
+      finishIntro();
+      openIndex('about');
+    } else if (h === '/products' || h === '/prints') {
+      finishIntro();
+      openIndex('prints');
+    } else if (h === '/admin') {
+      finishIntro();
+      openIndex('admin');
+    } else if (h === '/thumbs') {
+      finishIntro();
+      openThumbs();
     }
   }
 
-  function handleRoute() {
-    const raw = (window.location.hash || '#/').replace(/^#/, '');
-    if (raw === '/about') {
-      setActiveView('about');
-    } else if (raw === '/products') {
-      setActiveView('products');
-    } else if (raw === '/admin') {
-      setActiveView('admin');
-    } else {
-      setActiveView('gallery');
-    }
-  }
-
-  window.addEventListener('hashchange', handleRoute);
-
   // =========================================================================
-  // 8. Bootstrap: Fetch Full photos.json (1,548 Photographs)
+  // 10. Bootstrap — Load Full 1,548-Photo Archive
   // =========================================================================
-  async function loadPhotosData() {
+  async function loadArchive() {
     try {
       const res = await fetch('./data/photos.json');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1068,19 +1055,22 @@
         }))
         .sort((a, b) => (a.sortOrder ?? 99999) - (b.sortOrder ?? 99999));
 
+      const counts = {};
+      state.allPhotos.forEach((p) => {
+        if (p.category) counts[p.category] = (counts[p.category] || 0) + 1;
+      });
+      state.categoryCounts = counts;
       state.categories = rawCategories.filter((c) => c.id !== 'all');
       state.discoverPhotos = shuffleArray(state.allPhotos);
 
-      selectCategory('random', false);
-      if (state.currentView === 'products') renderProductsGrid();
-      if (state.currentView === 'admin') populateAdminGlobalCategories();
+      selectSeries('random', false);
+      checkInitialHash();
     } catch (err) {
-      console.error('[GibsonFilm] Failed to load photos.json:', err);
-      galleryCount.textContent = 'Unable to load archive';
+      console.error('[GibsonFilm] Failed to load archive:', err);
+      jdCursorLabel.textContent = 'Gibson Film';
     }
   }
 
-  initObservers();
-  handleRoute();
-  loadPhotosData();
+  initThumbsObserver();
+  loadArchive();
 })();

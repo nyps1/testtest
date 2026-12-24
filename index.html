@@ -3,442 +3,273 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gibson Film | Photography Gallery</title>
-  <meta name="description" content="Personal Photo Hub - A curated collection of film photography from Taiwan and beyond." />
-  <meta property="og:title" content="Gibson Film | Personal Photo Hub" />
-  <meta property="og:description" content="A curated collection of film photography from Taiwan and beyond." />
+  <title>Gibson Film</title>
+  <meta name="description" content="Gibson Film — 35mm film photography archive by Gibson." />
+  <meta property="og:title" content="Gibson Film" />
+  <meta property="og:description" content="35mm film photography archive from Taiwan and beyond." />
   <meta property="og:type" content="website" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f0e17'/><circle cx='16' cy='16' r='7' fill='none' stroke='%23ff8906' stroke-width='2.4'/></svg>" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23ffffff'/><circle cx='16' cy='16' r='7' fill='none' stroke='%23000000' stroke-width='2.2'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
   <link rel="stylesheet" href="./style.css" />
 </head>
-<body class="is-scroll-locked">
-  <div class="film-grain" aria-hidden="true"></div>
+<body class="is-intro-active">
+  <!-- ======================================================================
+       STAGE 1: 3D Black-Ink Architectural Camera Entrance (Pure White Paper)
+       ====================================================================== -->
+  <section id="intro-stage" class="intro-stage" aria-label="3D Camera Technical Drawing Entrance">
+    <canvas id="blueprint-canvas" class="blueprint-canvas" aria-label="Interactive 3D Technical Line-Art Camera"></canvas>
 
-  <div class="app-shell">
-    <!-- ====================================================================
-         Global Sticky Header (Restored from GibsonFilm AppHeader.vue)
-         ==================================================================== -->
-    <div id="header-sentinel" class="header-sentinel" aria-hidden="true"></div>
-    <header id="app-header" class="app-header">
-      <div class="app-header__inner">
-        <a href="#/" class="app-header__brand" data-nav="gallery" aria-label="Gibson Film">Gibson Film</a>
+    <!-- Minimal Top Camera Switcher (Camera Names Only, Pure Black on White) -->
+    <nav id="camera-switcher" class="camera-switcher is-visible" aria-label="Camera models">
+      <button class="cam-btn is-active" data-camera="canon-a1" type="button" role="tab" aria-selected="true">Canon A-1</button>
+      <span class="nav-hairline" aria-hidden="true"></span>
+      <button class="cam-btn" data-camera="genba-kantoku" type="button" role="tab" aria-selected="false">現場監督 28WB</button>
+    </nav>
 
-        <nav class="app-header__nav" aria-label="Main navigation">
-          <ul class="app-header__nav-list" role="list">
-            <li><a href="#/" class="app-header__nav-link is-active" data-nav="gallery">Gallery</a></li>
-            <li><a href="#/about" class="app-header__nav-link" data-nav="about">About Me</a></li>
-            <li><a href="#/products" class="app-header__nav-link" data-nav="products">Products</a></li>
-          </ul>
-        </nav>
-
-        <button
-          id="btn-mobile-menu"
-          class="app-header__hamburger"
-          type="button"
-          aria-expanded="false"
-          aria-label="Toggle navigation menu"
-        >
-          <span class="app-header__hamburger-line"></span>
-          <span class="app-header__hamburger-line"></span>
-          <span class="app-header__hamburger-line"></span>
-        </button>
+    <!-- Pure Photo Viewfinder Reveal (Zero Simulated Camera Info) -->
+    <div id="viewfinder-stage" class="viewfinder-stage" aria-live="polite">
+      <div class="viewfinder-frame">
+        <div id="hero-photos-mount"></div>
+        <div id="mirror-blackout" class="mirror-blackout"></div>
       </div>
-
-      <div id="mobile-menu" class="app-header__mobile-menu" hidden>
-        <ul class="app-header__mobile-list" role="list">
-          <li><a href="#/" class="app-header__mobile-link is-active" data-nav="gallery">Gallery</a></li>
-          <li><a href="#/about" class="app-header__mobile-link" data-nav="about">About Me</a></li>
-          <li><a href="#/products" class="app-header__mobile-link" data-nav="products">Products</a></li>
-        </ul>
-      </div>
-    </header>
-
-    <main class="app-main">
-      <!-- ==================================================================
-           VIEW 1: GALLERY (Route B 3D Blueprint Entrance + Infinite Gallery)
-           ================================================================== -->
-      <div id="view-gallery" class="page-view is-active" data-view="gallery">
-        <section id="hero-stage" class="hero-stage" aria-label="3D Camera Blueprint Entrance">
-          <div id="ambient-rim" class="ambient-rim" aria-hidden="true"></div>
-          <canvas id="blueprint-canvas" class="blueprint-canvas" aria-label="Interactive 3D Technical Line-Art Camera"></canvas>
-
-          <!-- Minimal Top Camera Switcher (Camera Name Only) -->
-          <nav id="camera-switcher" class="camera-switcher is-visible" aria-label="Camera models">
-            <div class="pill-group" role="tablist" aria-label="Camera models">
-              <button class="cam-btn is-active" data-camera="canon-a1" type="button" role="tab" aria-selected="true">
-                <span>Canon A-1</span>
-              </button>
-              <button class="cam-btn" data-camera="genba-kantoku" type="button" role="tab" aria-selected="false">
-                <span>現場監督 28WB</span>
-              </button>
-            </div>
-          </nav>
-
-          <!-- Pure Photo Reveal Stage (Zero Simulated Camera Info) -->
-          <div id="viewfinder-stage" class="viewfinder-stage" aria-live="polite">
-            <div class="viewfinder-frame">
-              <div id="hero-photos-mount"></div>
-              <div id="mirror-blackout" class="mirror-blackout"></div>
-            </div>
-          </div>
-
-          <!-- Idle Prompt -->
-          <div id="idle-prompt" class="idle-prompt">
-            <button id="btn-enter-vf" class="enter-vf-btn" type="button">
-              <span>Enter Gallery</span>
-              <span aria-hidden="true">↓</span>
-            </button>
-            <p class="idle-hint-text">Scroll down to enter · Move cursor to inspect 3D</p>
-          </div>
-
-          <!-- Skip Intro Button -->
-          <button id="btn-skip" class="skip-btn" type="button">Skip →</button>
-
-          <!-- Settled Hero Overlay -->
-          <div id="done-hint" class="done-hint">
-            <h1 class="done-title">Personal Photo Hub</h1>
-            <p class="done-subtitle">Capturing Moments in Film</p>
-            <div class="done-actions">
-              <a href="#archive-gallery" id="btn-scroll-gallery" class="done-scroll-link">Scroll to discover the gallery ↓</a>
-              <button id="btn-replay-full" class="done-replay-btn" type="button">↻ Replay Intro</button>
-            </div>
-          </div>
-        </section>
-
-        <!-- Continuous Infinite-Scroll Gallery (All 1,548 Photographs) -->
-        <section id="archive-gallery" class="gallery-view__content" aria-label="Photo Gallery">
-          <div class="gallery-view__filter">
-            <nav class="category-filter" aria-label="Filter by category">
-              <ul id="category-filter-list" class="category-filter__list" role="tablist"></ul>
-            </nav>
-          </div>
-
-          <div class="gallery-view__header">
-            <h2 id="gallery-heading" class="gallery-view__heading">Gallery</h2>
-            <p id="gallery-count" class="gallery-view__count">Loading photographs…</p>
-          </div>
-
-          <div class="gallery-grid-section">
-            <div id="gallery-grid" class="gallery-grid"></div>
-            <div id="gallery-empty" class="gallery-grid__empty" hidden>
-              <p class="gallery-grid__empty-text">No photographs found.</p>
-            </div>
-
-            <!-- Infinite Scroll Sentinel & Status -->
-            <div id="gallery-sentinel" class="gallery-sentinel">
-              <div id="gallery-loader" class="gallery-loader" hidden>
-                <span class="gallery-loader__dot"></span>
-                <span id="gallery-loader-text">Loading more photographs…</span>
-              </div>
-              <button id="btn-load-more" class="gallery-load-more" type="button" hidden>Load More Photographs</button>
-              <div id="gallery-end" class="gallery-end" hidden>
-                <p id="gallery-end-text" class="gallery-end__text"></p>
-                <button id="btn-gallery-top" class="gallery-end__top-btn" type="button">Back to Top ↑</button>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <!-- ==================================================================
-           VIEW 2: ABOUT ME (Restored from GibsonFilm AboutView.vue)
-           ================================================================== -->
-      <div id="view-about" class="page-view" data-view="about" hidden>
-        <div class="about-view">
-          <section class="about-hero">
-            <div class="about-hero__image-wrap">
-              <img src="./images/about/about-me.jpg" alt="About Me" class="about-hero__image" loading="lazy" />
-              <div class="about-hero__overlay"></div>
-            </div>
-            <div class="about-hero__content">
-              <p class="about-hero__label">About Me</p>
-              <h1 class="about-hero__name">這是我</h1>
-              <p class="about-hero__tagline">Capturing life on film — one frame at a time.</p>
-              <a
-                href="https://www.instagram.com/yan_foo0o0o00oto9raph/"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="about-hero__ig-btn"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/>
-                </svg>
-                @yan_foo0o0o00oto9raph
-              </a>
-            </div>
-          </section>
-
-          <section class="about-story">
-            <div class="about-story__inner">
-              <div class="about-story__text">
-                <span class="about-story__eyebrow">The Story</span>
-                <h2 class="about-story__heading">Film, Light &amp; Memory</h2>
-                <p class="about-story__body">
-                  I shoot on film because every frame costs something — time, money, and a little bit of luck.
-                  That friction is what makes it real. Each roll holds moments I chose to preserve,
-                  not because they are perfect, but because they felt true.
-                </p>
-                <p class="about-story__body">
-                  From the mountains of Taiwan to the quiet streets of the city, I carry my Canon A1
-                  and let light do the rest. This gallery is my ongoing archive —
-                  an honest record of where I've been and what I've seen.
-                </p>
-              </div>
-
-              <div class="about-story__gear">
-                <span class="about-story__eyebrow">Current Gear</span>
-                <ul class="about-gear__list">
-                  <li class="about-gear__item">
-                    <span class="about-gear__icon">&#9711;</span>
-                    <span class="about-gear__name">Canon A1</span>
-                    <span class="about-gear__detail">35mm SLR</span>
-                  </li>
-                  <li class="about-gear__item">
-                    <span class="about-gear__icon">&#9711;</span>
-                    <span class="about-gear__name">Konica 現場監督 28WB</span>
-                    <span class="about-gear__detail">35mm Weatherproof</span>
-                  </li>
-                  <li class="about-gear__item">
-                    <span class="about-gear__icon">&#9711;</span>
-                    <span class="about-gear__name">Fuji S700</span>
-                    <span class="about-gear__detail">Digital Compact</span>
-                  </li>
-                  <li class="about-gear__item">
-                    <span class="about-gear__icon">&#9711;</span>
-                    <span class="about-gear__name">Kodak UltraMax 400</span>
-                    <span class="about-gear__detail">Colour 35mm Film</span>
-                  </li>
-                  <li class="about-gear__item">
-                    <span class="about-gear__icon">&#9711;</span>
-                    <span class="about-gear__name">Ilford HP5</span>
-                    <span class="about-gear__detail">Black &amp; White 35mm Film</span>
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </section>
-
-          <section class="about-cta">
-            <div class="about-cta__inner">
-              <h2 class="about-cta__heading">See the Work</h2>
-              <p class="about-cta__sub">Browse the full archive of film photographs.</p>
-              <a href="#/" class="about-cta__btn" data-nav="gallery">View Gallery</a>
-            </div>
-          </section>
-        </div>
-      </div>
-
-      <!-- ==================================================================
-           VIEW 3: PRODUCTS / FINE ART PRINTS (Restored from ProductsView.vue)
-           ================================================================== -->
-      <div id="view-products" class="page-view" data-view="products" hidden>
-        <div class="products-view">
-          <section class="products-header">
-            <div class="products-header__inner">
-              <span class="products-header__eyebrow">Gibson Film Shop</span>
-              <h1 class="products-header__title">Fine Art Prints</h1>
-              <p class="products-header__subtitle">
-                Select a photograph from the gallery and receive a museum-quality print delivered to your door.
-              </p>
-            </div>
-          </section>
-
-          <section class="products-how">
-            <div class="products-how__inner">
-              <div class="products-how__step">
-                <span class="products-how__number">01</span>
-                <h3 class="products-how__step-title">Choose a Photo</h3>
-                <p class="products-how__step-desc">Browse the gallery and select any photograph that speaks to you.</p>
-              </div>
-              <div class="products-how__divider"></div>
-              <div class="products-how__step">
-                <span class="products-how__number">02</span>
-                <h3 class="products-how__step-title">Select Options</h3>
-                <p class="products-how__step-desc">Pick your preferred print size and paper finish.</p>
-              </div>
-              <div class="products-how__divider"></div>
-              <div class="products-how__step">
-                <span class="products-how__number">03</span>
-                <h3 class="products-how__step-title">Place Order</h3>
-                <p class="products-how__step-desc">Your print is processed and shipped directly to you.</p>
-              </div>
-            </div>
-          </section>
-
-          <section class="products-grid-section">
-            <div class="products-grid-section__inner">
-              <div class="products-grid-section__bar">
-                <h2 class="products-grid-section__heading">Select a Photograph</h2>
-                <button id="btn-products-more" class="products-more-btn" type="button">Load More Photos</button>
-              </div>
-
-              <div id="products-photo-grid" class="products-photo-grid"></div>
-
-              <div id="products-config" class="products-config" hidden>
-                <div class="products-config__preview">
-                  <img id="products-preview-img" src="" alt="" class="products-config__preview-img" />
-                </div>
-                <div class="products-config__options">
-                  <h3 class="products-config__title">Configure Your Print</h3>
-                  <p id="products-photo-name" class="products-config__photo-name">Untitled</p>
-
-                  <div class="products-config__group">
-                    <label class="products-config__label">Print Size</label>
-                    <div id="products-size-pills" class="products-config__pills">
-                      <button type="button" class="products-config__pill" data-size="a5">
-                        <span class="products-config__pill-name">A5</span>
-                        <span class="products-config__pill-sub">14.8 × 21 cm</span>
-                      </button>
-                      <button type="button" class="products-config__pill is-active" data-size="a4">
-                        <span class="products-config__pill-name">A4</span>
-                        <span class="products-config__pill-sub">21 × 29.7 cm</span>
-                      </button>
-                      <button type="button" class="products-config__pill" data-size="a3">
-                        <span class="products-config__pill-name">A3</span>
-                        <span class="products-config__pill-sub">29.7 × 42 cm</span>
-                      </button>
-                      <button type="button" class="products-config__pill" data-size="a2">
-                        <span class="products-config__pill-name">A2</span>
-                        <span class="products-config__pill-sub">42 × 59.4 cm</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div class="products-config__group">
-                    <label class="products-config__label">Paper Finish</label>
-                    <div id="products-finish-pills" class="products-config__pills">
-                      <button type="button" class="products-config__pill is-active" data-finish="matte">Matte</button>
-                      <button type="button" class="products-config__pill" data-finish="glossy">Glossy</button>
-                      <button type="button" class="products-config__pill" data-finish="satin">Satin</button>
-                    </div>
-                  </div>
-
-                  <div class="products-config__price-row">
-                    <span class="products-config__price-label">Total</span>
-                    <span id="products-price" class="products-config__price">NT$ 780</span>
-                  </div>
-
-                  <button id="btn-order-print" class="products-config__order-btn" type="button">Order Print</button>
-
-                  <p class="products-config__notice">
-                    &#128274; Online ordering is coming soon. Please DM on
-                    <a href="https://www.instagram.com/yan_foo0o0o00oto9raph/" target="_blank" rel="noopener noreferrer">Instagram</a>
-                    to enquire.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
-      </div>
-
-      <!-- ==================================================================
-           VIEW 4: ADMIN UPLOAD (Restored from GibsonFilm AdminView.vue)
-           ================================================================== -->
-      <div id="view-admin" class="page-view" data-view="admin" hidden>
-        <div class="admin-view">
-          <div class="admin-view__inner">
-            <div class="admin-header">
-              <h1 class="admin-header__title">Admin Upload</h1>
-              <p class="admin-header__sub">Batch import and configure photographs for the gallery.</p>
-            </div>
-
-            <section class="admin-section">
-              <h2 class="admin-section__title"><span class="admin-step">01</span> Select Photos</h2>
-              <div id="admin-dropzone" class="admin-dropzone">
-                <input id="admin-file-input" type="file" accept="image/*" multiple class="admin-dropzone__input" />
-                <div class="admin-dropzone__icon">&#8679;</div>
-                <p class="admin-dropzone__label">Drag &amp; drop images here</p>
-                <p class="admin-dropzone__sub">or click to browse — supports JPG, PNG, WEBP, HEIC</p>
-              </div>
-            </section>
-
-            <section id="admin-global-section" class="admin-section" hidden>
-              <h2 class="admin-section__title"><span class="admin-step">02</span> Global Settings <span class="admin-badge">applies to all</span></h2>
-              <div class="admin-global-row">
-                <div class="admin-field">
-                  <label class="admin-field__label" for="admin-global-cat">Category (apply to all)</label>
-                  <select id="admin-global-cat" class="admin-field__select"></select>
-                </div>
-                <div class="admin-field">
-                  <label class="admin-field__label" for="admin-global-cam">Camera (apply to all)</label>
-                  <select id="admin-global-cam" class="admin-field__select">
-                    <option value="">— keep individual —</option>
-                    <option value="canon-a1">Canon A1</option>
-                    <option value="genba-kantoku">GENBA KANTOKU</option>
-                    <option value="fuji-s700">Fuji S700</option>
-                  </select>
-                </div>
-              </div>
-            </section>
-
-            <section id="admin-queue-section" class="admin-section" hidden>
-              <h2 class="admin-section__title">
-                <span class="admin-step">03</span>
-                Edit Each Photo
-                <span id="admin-queue-badge" class="admin-badge">0 photos</span>
-              </h2>
-              <div id="admin-queue" class="admin-queue"></div>
-            </section>
-
-            <section id="admin-generate-section" class="admin-section admin-section--generate" hidden>
-              <h2 class="admin-section__title"><span class="admin-step">04</span> Generate &amp; Download</h2>
-              <p class="admin-generate__note">
-                This downloads an updated <code>photos.json</code> that merges your new photos with the existing data.
-                Replace <code>data/photos.json</code> in the project, then push to GitHub to deploy.
-              </p>
-              <button id="btn-admin-download" class="admin-generate__btn" type="button">&#11123; Download photos.json</button>
-            </section>
-
-            <div id="admin-empty" class="admin-empty">
-              <p>No photos added yet. Use the drop zone above to get started.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </main>
-
-    <!-- ====================================================================
-         Global Footer (Restored from GibsonFilm AppFooter.vue)
-         ==================================================================== -->
-    <footer class="app-footer">
-      <div class="app-footer__inner">
-        <p class="app-footer__copyright">&copy; <span id="footer-year">2026</span> Gibson Film. All rights reserved.</p>
-
-        <nav class="app-footer__social" aria-label="Social links">
-          <a href="https://github.com/nyps1" target="_blank" rel="noopener noreferrer" class="app-footer__social-link" aria-label="GitHub">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0 1 12 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/>
-            </svg>
-          </a>
-          <a href="https://www.instagram.com/yan_foo0o0o00oto9raph/" target="_blank" rel="noopener noreferrer" class="app-footer__social-link" aria-label="Instagram">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/>
-            </svg>
-          </a>
-        </nav>
-      </div>
-
-      <!-- Hidden Admin Trigger: triple-click within 1 second to enter admin -->
-      <img id="admin-trigger" src="./images/admin-trigger.webp" alt="" class="app-footer__admin-trigger" />
-    </footer>
-  </div>
-
-  <!-- Floating Back-to-Top Button -->
-  <button id="btn-floating-top" class="floating-top-btn" type="button" aria-label="Back to top">↑</button>
-
-  <!-- Pure Fullscreen Photo Lightbox (Prev / Next / Swipe / Keyboard, Zero Simulated Camera Info) -->
-  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Photo Lightbox">
-    <button id="btn-lb-close" class="lightbox__close" type="button" aria-label="Close lightbox">✕</button>
-    <button id="btn-lb-prev" class="lightbox__nav lightbox__nav--prev" type="button" aria-label="Previous photo">‹</button>
-    <button id="btn-lb-next" class="lightbox__nav lightbox__nav--next" type="button" aria-label="Next photo">›</button>
-    <div id="lightbox-stage" class="lightbox__stage">
-      <img id="lb-img" class="lightbox__img" src="" alt="" draggable="false" />
     </div>
-  </div>
+
+    <!-- Bottom Minimal Idle Prompt -->
+    <div id="idle-prompt" class="idle-prompt">
+      <button id="btn-enter-vf" class="enter-vf-btn" type="button">
+        <span>Enter Gallery</span>
+        <span aria-hidden="true">↓</span>
+      </button>
+      <p class="idle-hint-text">Scroll to enter · Move cursor to inspect 3D</p>
+    </div>
+
+    <!-- Skip Intro Button -->
+    <button id="btn-skip" class="skip-btn" type="button">Skip →</button>
+  </section>
+
+  <!-- ======================================================================
+       STAGE 2: Jack Davison Monograph Single-Photo Viewer (Pure White Canvas)
+       ====================================================================== -->
+  <main id="photo-stage" class="photo-stage" aria-label="Photography Viewer">
+    <div id="photo-container" class="photo-container">
+      <figure id="photo-frame" class="photo-frame">
+        <img id="photo-thumb" class="photo-img photo-img--thumb" src="" alt="" aria-hidden="true" />
+        <img id="photo-main" class="photo-img photo-img--main" src="" alt="Photograph" draggable="false" />
+      </figure>
+      <!-- Mobile-only minimal title below photo (desktop uses floating difference cursor) -->
+      <p id="mobile-caption" class="mobile-caption" aria-live="polite"></p>
+    </div>
+
+    <!-- Floating mix-blend-mode: difference Cursor (Jack Davison Signature) -->
+    <div id="jd-cursor" class="jd-cursor" aria-hidden="true">
+      <span id="jd-cursor-label">Discover - 1/1548</span>
+    </div>
+  </main>
+
+  <!-- ======================================================================
+       Bottom Centered Minimal Navigation (Index — Thumbs, Difference Blend)
+       ====================================================================== -->
+  <header id="main-header" class="main-header" aria-label="Primary navigation">
+    <button id="btn-open-index" class="main-header__btn main-header__btn--medium" type="button">Index</button>
+    <span class="main-header__sep" aria-hidden="true"></span>
+    <button id="btn-open-thumbs" class="main-header__btn" type="button">Thumbs</button>
+  </header>
+
+  <!-- ======================================================================
+       Full-Screen White Contact Sheet Overlay (Thumbs — Infinite Scroll)
+       ====================================================================== -->
+  <section id="thumbs-overlay" class="thumbs-overlay" aria-label="Thumbnail contact sheet" hidden>
+    <div id="thumbs-scroll" class="thumbs-scroll">
+      <div id="thumbs-grid" class="thumbs-grid"></div>
+      <div id="thumbs-sentinel" class="thumbs-sentinel">
+        <span id="thumbs-status" class="thumbs-status"></span>
+      </div>
+    </div>
+
+    <footer class="thumbs-footer">
+      <span id="thumbs-series-title" class="thumbs-footer__title">Discover</span>
+      <span class="thumbs-footer__dash" aria-hidden="true">—</span>
+      <button id="btn-close-thumbs" class="thumbs-footer__close" type="button">Close</button>
+    </footer>
+  </section>
+
+  <!-- ======================================================================
+       Right-Half White Index Drawer (Works / About / Prints / Camera 3D / Admin)
+       ====================================================================== -->
+  <aside id="index-drawer" class="index-drawer" role="dialog" aria-modal="true" aria-label="Archive Index" hidden>
+    <div id="index-backdrop" class="index-backdrop"></div>
+
+    <div class="index-panel">
+      <nav class="index-nav" aria-label="Index sections">
+        <div class="index-nav__tabs" role="tablist">
+          <button type="button" role="tab" class="index-nav__tab is-active" data-tab="works" aria-selected="true">Works</button>
+          <button type="button" role="tab" class="index-nav__tab" data-tab="about" aria-selected="false">About</button>
+          <button type="button" role="tab" class="index-nav__tab" data-tab="prints" aria-selected="false">Prints</button>
+          <button type="button" id="btn-replay-camera" class="index-nav__tab index-nav__tab--action">Camera 3D</button>
+        </div>
+        <button id="btn-close-index" class="index-nav__close" type="button">Close</button>
+      </nav>
+
+      <div class="index-body">
+        <!-- TAB 1: WORKS (All 41 Film Rolls + Discover + Right-Aligned Counts) -->
+        <div id="tab-works" class="index-tab is-active">
+          <p class="index-brand">Gibson Film — Archive</p>
+          <ul id="works-list" class="works-list"></ul>
+        </div>
+
+        <!-- TAB 2: ABOUT (Restored Original GibsonFilm Bio / Gear / Links) -->
+        <div id="tab-about" class="index-tab" hidden>
+          <div class="about-block">
+            <img src="./images/about/about-me.jpg" alt="About Me" class="about-portrait" loading="lazy" />
+
+            <div class="about-copy">
+              <p class="about-name">這是我</p>
+              <p class="about-lead">Capturing life on film — one frame at a time.</p>
+              <h2 class="about-section__title" style="margin-bottom: 10px;">Film, Light &amp; Memory</h2>
+              <p>
+                I shoot on film because every frame costs something — time, money, and a little bit of luck.
+                That friction is what makes it real. Each roll holds moments I chose to preserve,
+                not because they are perfect, but because they felt true.
+              </p>
+              <p>
+                From the mountains of Taiwan to the quiet streets of the city, I carry my Canon A1
+                and let light do the rest. This gallery is my ongoing archive —
+                an honest record of where I've been and what I've seen.
+              </p>
+            </div>
+
+            <div class="about-section">
+              <h2 class="about-section__title">Current Gear</h2>
+              <ul class="gear-list">
+                <li><span>Canon A1</span><span>35mm SLR</span></li>
+                <li><span>Konica 現場監督 28WB</span><span>35mm Weatherproof</span></li>
+                <li><span>Fuji S700</span><span>Digital Compact</span></li>
+                <li><span>Kodak UltraMax 400</span><span>Colour 35mm Film</span></li>
+                <li><span>Ilford HP5</span><span>Black &amp; White 35mm Film</span></li>
+              </ul>
+            </div>
+
+            <div class="about-section">
+              <h2 class="about-section__title">Links</h2>
+              <ul class="links-list">
+                <li>
+                  <a href="https://www.instagram.com/yan_foo0o0o00oto9raph/" target="_blank" rel="noopener noreferrer">
+                    Instagram — @yan_foo0o0o00oto9raph
+                  </a>
+                </li>
+                <li>
+                  <a href="https://github.com/nyps1" target="_blank" rel="noopener noreferrer">
+                    GitHub — nyps1
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div class="about-colophon">
+              <span>&copy; <span id="footer-year">2026</span> Gibson Film. All rights reserved.</span>
+              <img id="admin-trigger" src="./images/admin-trigger.webp" alt="" class="admin-trigger" title="" />
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: PRINTS (Restored Original Fine Art Prints Configurator) -->
+        <div id="tab-prints" class="index-tab" hidden>
+          <div class="prints-block">
+            <p class="prints-heading">Fine Art Prints</p>
+            <p class="prints-intro">
+              Select a photograph from the archive and configure your museum-quality print.
+            </p>
+
+            <div class="prints-steps">
+              <div><strong>01</strong> Choose a photo</div>
+              <div><strong>02</strong> Select size &amp; paper</div>
+              <div><strong>03</strong> Order via Instagram DM</div>
+            </div>
+
+            <div id="prints-config" class="prints-config">
+              <div class="prints-preview-wrap">
+                <img id="prints-preview-img" src="" alt="Selected print" class="prints-preview-img" />
+              </div>
+
+              <div class="prints-controls">
+                <p id="prints-photo-name" class="prints-photo-name">Selected Frame</p>
+
+                <div class="prints-group">
+                  <span class="prints-label">Size</span>
+                  <div id="prints-size-pills" class="prints-options">
+                    <button type="button" class="prints-opt" data-size="a5">A5 (14.8 × 21 cm)</button>
+                    <button type="button" class="prints-opt is-active" data-size="a4">A4 (21 × 29.7 cm)</button>
+                    <button type="button" class="prints-opt" data-size="a3">A3 (29.7 × 42 cm)</button>
+                    <button type="button" class="prints-opt" data-size="a2">A2 (42 × 59.4 cm)</button>
+                  </div>
+                </div>
+
+                <div class="prints-group">
+                  <span class="prints-label">Paper Finish</span>
+                  <div id="prints-finish-pills" class="prints-options">
+                    <button type="button" class="prints-opt is-active" data-finish="matte">Matte</button>
+                    <button type="button" class="prints-opt" data-finish="glossy">Glossy</button>
+                    <button type="button" class="prints-opt" data-finish="satin">Satin</button>
+                  </div>
+                </div>
+
+                <div class="prints-total-row">
+                  <span>Total</span>
+                  <strong id="prints-price">NT$ 780</strong>
+                </div>
+
+                <button id="btn-order-print" class="prints-order-btn" type="button">Order Print via Instagram</button>
+              </div>
+            </div>
+
+            <div class="prints-picker-head">
+              <span>Or pick another photograph</span>
+              <button id="btn-prints-more" class="prints-more-link" type="button">Load more</button>
+            </div>
+            <div id="prints-photo-grid" class="prints-photo-grid"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: ADMIN (Hidden — Triple-click admin-trigger in About or #/admin) -->
+        <div id="tab-admin" class="index-tab" hidden>
+          <div class="admin-block">
+            <p class="prints-heading">Admin Upload</p>
+            <p class="prints-intro">Batch import photographs and export an updated <code>data/photos.json</code>.</p>
+
+            <div id="admin-dropzone" class="admin-dropzone">
+              <input id="admin-file-input" type="file" accept="image/*" multiple hidden />
+              <p><strong>Drop images here</strong> or click to browse</p>
+              <p class="admin-sub">Supports JPG, PNG, WEBP, HEIC</p>
+            </div>
+
+            <div id="admin-global-section" class="admin-global" hidden>
+              <label>
+                <span>Global Category</span>
+                <select id="admin-global-cat"></select>
+              </label>
+              <label>
+                <span>Global Camera</span>
+                <select id="admin-global-cam">
+                  <option value="">— keep individual —</option>
+                  <option value="canon-a1">Canon A1</option>
+                  <option value="genba-kantoku">GENBA KANTOKU</option>
+                  <option value="fuji-s700">Fuji S700</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="admin-queue" class="admin-queue"></div>
+
+            <div id="admin-generate-section" class="admin-generate" hidden>
+              <button id="btn-admin-download" class="prints-order-btn" type="button">Download photos.json</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
 
   <script src="./blueprint-3d.js"></script>
   <script src="./app.js"></script>
