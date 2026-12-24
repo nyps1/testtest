@@ -11,7 +11,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23ffffff'/><circle cx='16' cy='16' r='7' fill='none' stroke='%23000000' stroke-width='2.2'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body class="is-intro-active">
@@ -55,21 +55,20 @@
   <main id="photo-stage" class="photo-stage" aria-label="Photography Viewer">
     <div id="photo-container" class="photo-container">
       <figure id="photo-frame" class="photo-frame">
-        <img id="photo-thumb" class="photo-img photo-img--thumb" src="" alt="" aria-hidden="true" />
+        <img id="photo-thumb" class="photo-img photo-img--thumb is-hidden" src="" alt="" aria-hidden="true" />
         <img id="photo-main" class="photo-img photo-img--main" src="" alt="Photograph" draggable="false" />
+        <span id="photo-mask" class="photo-mask" aria-hidden="true"></span>
       </figure>
-      <!-- Mobile-only minimal title below photo (desktop uses floating difference cursor) -->
-      <p id="mobile-caption" class="mobile-caption" aria-live="polite"></p>
-    </div>
-
-    <!-- Floating mix-blend-mode: difference Cursor (Jack Davison Signature) -->
-    <div id="jd-cursor" class="jd-cursor" aria-hidden="true">
-      <span id="jd-cursor-label">Discover - 1/1548</span>
     </div>
   </main>
 
+  <!-- Smooth rAF-Lerped Directional Pointer Cursor (Direct child of body so stage transforms never shift viewport fixed coords) -->
+  <div id="jd-cursor" class="jd-cursor" aria-hidden="true">
+    <span id="jd-cursor-label" class="jd-cursor__text"></span>
+  </div>
+
   <!-- ======================================================================
-       Bottom Centered Minimal Navigation (Index — Thumbs, Difference Blend)
+       Minimal Navigation (Desktop bottom-center, Mobile top-center)
        ====================================================================== -->
   <header id="main-header" class="main-header" aria-label="Primary navigation">
     <button id="btn-open-index" class="main-header__btn main-header__btn--medium" type="button">Index</button>
@@ -78,9 +77,18 @@
   </header>
 
   <!-- ======================================================================
+       Bottom Monograph Metadata Bar (Bottom-Left Set Name & Bottom-Right X / Y)
+       ====================================================================== -->
+  <footer id="stage-meta" class="stage-meta" aria-label="Series and photograph index">
+    <span id="stage-set-name" class="stage-meta__title"></span>
+    <span id="stage-counter" class="stage-meta__counter is-empty" role="status" aria-live="polite"><span id="counter-current"></span><span class="stage-meta__slash" aria-hidden="true"> / </span><span id="counter-total"></span></span>
+  </footer>
+
+  <!-- ======================================================================
        Full-Screen White Contact Sheet Overlay (Thumbs — Infinite Scroll)
        ====================================================================== -->
-  <section id="thumbs-overlay" class="thumbs-overlay" aria-label="Thumbnail contact sheet" hidden>
+  <section id="thumbs-overlay" class="thumbs-overlay" aria-label="Thumbnail contact sheet" aria-hidden="true">
+    <div id="thumbs-backdrop" class="thumbs-backdrop" aria-hidden="true"></div>
     <div id="thumbs-scroll" class="thumbs-scroll">
       <div id="thumbs-grid" class="thumbs-grid"></div>
       <div id="thumbs-sentinel" class="thumbs-sentinel">
@@ -89,7 +97,7 @@
     </div>
 
     <footer class="thumbs-footer">
-      <span id="thumbs-series-title" class="thumbs-footer__title">Discover</span>
+      <span id="thumbs-series-title" class="thumbs-footer__title"></span>
       <span class="thumbs-footer__dash" aria-hidden="true">—</span>
       <button id="btn-close-thumbs" class="thumbs-footer__close" type="button">Close</button>
     </footer>
@@ -98,7 +106,7 @@
   <!-- ======================================================================
        Right-Half White Index Drawer (Works / About / Prints / Camera 3D / Admin)
        ====================================================================== -->
-  <aside id="index-drawer" class="index-drawer" role="dialog" aria-modal="true" aria-label="Archive Index" hidden>
+  <aside id="index-drawer" class="index-drawer" role="dialog" aria-modal="true" aria-label="Archive Index" aria-hidden="true">
     <div id="index-backdrop" class="index-backdrop"></div>
 
     <div class="index-panel">
@@ -113,7 +121,7 @@
       </nav>
 
       <div class="index-body">
-        <!-- TAB 1: WORKS (All 41 Film Rolls + Discover + Right-Aligned Counts) -->
+        <!-- TAB 1: WORKS (All 41 Film Rolls + Right-Aligned Counts) -->
         <div id="tab-works" class="index-tab is-active">
           <p class="index-brand">Gibson Film — Archive</p>
           <ul id="works-list" class="works-list"></ul>

@@ -932,10 +932,28 @@
       gl.viewport(0, 0, canvas.width, canvas.height);
     }
 
-    let lastTime = performance.now();
+    let rafId = 0;
+    let lastTime = 0;
+
+    function stopLoop() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastTime = 0;
+    }
+
+    function startLoop() {
+      if (rafId || phase === 'done') return;
+      lastTime = 0;
+      rafId = requestAnimationFrame(render);
+    }
+
     function render(now) {
-      requestAnimationFrame(render);
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      rafId = 0;
+      if (phase === 'done') return;
+
+      const dt = lastTime > 0 ? Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000)) : 0.016;
       lastTime = now;
       resize();
 
@@ -952,8 +970,9 @@
         }
       }
 
-      smoothMX += (mouseX - smoothMX) * Math.min(1, dt * 6.5);
-      smoothMY += (mouseY - smoothMY) * Math.min(1, dt * 6.5);
+      const mEase = 1 - Math.exp(-5.5 * dt);
+      smoothMX += (mouseX - smoothMX) * mEase;
+      smoothMY += (mouseY - smoothMY) * mEase;
 
       const m = models[activeModelId] || models['canon-a1'];
       const dtgt = m.defaultTarget;
@@ -999,7 +1018,10 @@
 
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      if (lineOpacity <= 0.005) return;
+      if (lineOpacity <= 0.005 || phase === 'done') {
+        lastTime = 0;
+        return;
+      }
 
       const azRad = (cam.az * Math.PI) / 180;
       const elRad = (cam.el * Math.PI) / 180;
@@ -1058,9 +1080,13 @@
 
       gl.drawArrays(gl.LINES, 0, m.lineCount);
       gl.disable(gl.BLEND);
+
+      if (phase !== 'done') {
+        rafId = requestAnimationFrame(render);
+      }
     }
 
-    requestAnimationFrame(render);
+    startLoop();
 
     return {
       setCamera(id) {
@@ -1086,6 +1112,7 @@
         cam.tz = m.defaultTarget[2];
         cam.tAz = -24;
         cam.tEl = 15;
+        startLoop();
       },
       startFlipToRear() {
         isDrawing = false;
@@ -1094,13 +1121,16 @@
         phaseStart = performance.now();
         // Smooth shortest 180° arc to rear viewfinder
         cam.tAz = cam.az >= 0 ? 180 : -180;
+        startLoop();
       },
       startZoomIntoViewfinder() {
         phase = 'zooming';
         phaseStart = performance.now();
+        startLoop();
       },
       setDone() {
         phase = 'done';
+        stopLoop();
       },
       onDrawComplete(cb) {
         onDrawCompleteCb = cb;
