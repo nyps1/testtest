@@ -404,20 +404,63 @@
 
   const preloadedUrls = new Set();
 
+  function getNavigableCategories() {
+    return state.categories.filter((c) => (state.categoryCounts[c.id] || 0) > 0);
+  }
+
+  function getAdjacentSeriesId(step) {
+    const rolls = getNavigableCategories();
+    if (rolls.length <= 1) return null;
+    const curIdx = rolls.findIndex((c) => c.id === state.activeSeriesId);
+    if (curIdx < 0) return rolls[0].id;
+    return rolls[(curIdx + step + rolls.length) % rolls.length].id;
+  }
+
+  function getPhotosBySeriesId(seriesId) {
+    if (!seriesId) return [];
+    return state.allPhotos.filter((p) => p.category === seriesId);
+  }
+
+  function queuePreloadUrl(src) {
+    if (!src || preloadedUrls.has(src)) return;
+    if (preloadedUrls.size >= 240) {
+      const oldest = preloadedUrls.values().next().value;
+      preloadedUrls.delete(oldest);
+    }
+    preloadedUrls.add(src);
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+  }
+
   function preloadAround(idx) {
     const total = state.activePhotos.length;
-    if (total <= 1) return;
+    if (total === 0) return;
+
+    let nextRollPhotos = null;
+    let prevRollPhotos = null;
+
     [1, 2, 3, -1].forEach((offset) => {
-      const p = state.activePhotos[(idx + offset + total) % total];
-      if (p && p.src && !preloadedUrls.has(p.src)) {
-        if (preloadedUrls.size >= 240) {
-          const oldest = preloadedUrls.values().next().value;
-          preloadedUrls.delete(oldest);
+      const targetIdx = idx + offset;
+      if (targetIdx >= 0 && targetIdx < total) {
+        const p = state.activePhotos[targetIdx];
+        if (p) queuePreloadUrl(p.src);
+      } else if (targetIdx >= total) {
+        if (nextRollPhotos === null) {
+          const nextId = getAdjacentSeriesId(1);
+          nextRollPhotos = nextId ? getPhotosBySeriesId(nextId) : [];
         }
-        preloadedUrls.add(p.src);
-        const img = new Image();
-        img.decoding = 'async';
-        img.src = p.src;
+        const spillIdx = targetIdx - total;
+        const p = nextRollPhotos[spillIdx];
+        if (p) queuePreloadUrl(p.src);
+      } else {
+        if (prevRollPhotos === null) {
+          const prevId = getAdjacentSeriesId(-1);
+          prevRollPhotos = prevId ? getPhotosBySeriesId(prevId) : [];
+        }
+        const spillIdx = prevRollPhotos.length + targetIdx;
+        const p = prevRollPhotos[spillIdx];
+        if (p) queuePreloadUrl(p.src);
       }
     });
   }
@@ -546,16 +589,36 @@
 
   function nextPhoto() {
     const total = state.activePhotos.length;
-    if (total <= 1) return;
-    state.currentIndex = (state.currentIndex + 1) % total;
-    renderCurrentPhoto(false);
+    if (total === 0) return;
+    if (state.currentIndex + 1 < total) {
+      state.currentIndex += 1;
+      renderCurrentPhoto(false);
+      return;
+    }
+    const nextSeriesId = getAdjacentSeriesId(1);
+    if (nextSeriesId && nextSeriesId !== state.activeSeriesId) {
+      selectSeries(nextSeriesId, true, 0);
+    } else if (total > 1) {
+      state.currentIndex = 0;
+      renderCurrentPhoto(false);
+    }
   }
 
   function prevPhoto() {
     const total = state.activePhotos.length;
-    if (total <= 1) return;
-    state.currentIndex = (state.currentIndex - 1 + total) % total;
-    renderCurrentPhoto(false);
+    if (total === 0) return;
+    if (state.currentIndex > 0) {
+      state.currentIndex -= 1;
+      renderCurrentPhoto(false);
+      return;
+    }
+    const prevSeriesId = getAdjacentSeriesId(-1);
+    if (prevSeriesId && prevSeriesId !== state.activeSeriesId) {
+      selectSeries(prevSeriesId, true, 'last');
+    } else if (total > 1) {
+      state.currentIndex = total - 1;
+      renderCurrentPhoto(false);
+    }
   }
 
   let lastSwipeTime = 0;
@@ -1154,7 +1217,7 @@
     });
   }
 
-  function selectSeries(seriesId, isSeriesSwitch) {
+  function selectSeries(seriesId, isSeriesSwitch, startIndex) {
     let targetId = seriesId || state.categories[0]?.id || '1-北大武';
     let photos = state.allPhotos.filter((p) => p.category === targetId);
 
@@ -1169,10 +1232,19 @@
     const changed = Boolean(isSeriesSwitch) && state.activeSeriesId !== '' && state.activeSeriesId !== targetId;
     const cat = state.categories.find((c) => c.id === targetId);
 
+    let initialIdx = 0;
+    if (photos.length > 0) {
+      if (startIndex === 'last') {
+        initialIdx = photos.length - 1;
+      } else if (typeof startIndex === 'number' && Number.isFinite(startIndex)) {
+        initialIdx = Math.max(0, Math.min(photos.length - 1, Math.floor(startIndex)));
+      }
+    }
+
     state.activeSeriesId = targetId;
     state.activeSeriesName = cat ? cat.name : targetId;
     state.activePhotos = photos;
-    state.currentIndex = 0;
+    state.currentIndex = initialIdx;
     state.selectedPrintPhoto = null;
 
     resetThumbsGrid();
