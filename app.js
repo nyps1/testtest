@@ -37,11 +37,15 @@
   const canvas = $('blueprint-canvas');
   const switcherEl = $('camera-switcher');
   const vfStage = $('viewfinder-stage');
+  const vfFrame = vfStage ? vfStage.querySelector('.viewfinder-frame') : null;
   const mirrorBlackout = $('mirror-blackout');
   const heroPhotosMount = $('hero-photos-mount');
   const idlePrompt = $('idle-prompt');
   const btnEnterVf = $('btn-enter-vf');
   const btnSkip = $('btn-skip');
+  const introPreloader = $('intro-preloader');
+  const preloaderPct = $('preloader-pct');
+  const preloaderFill = $('preloader-fill');
 
   // Stage 2: Jack Davison Monograph Viewer elements
   const photoStage = $('photo-stage');
@@ -109,10 +113,13 @@
 
   if (footerYear) footerYear.textContent = String(new Date().getFullYear());
 
-  // Prevent keyboard focus & pointer leaks into closed overlays and Stage 2 header during Intro
+  // Prevent keyboard focus & pointer leaks into closed overlays and hidden Stage 1/2 controls
   mainHeader.inert = true;
   thumbsOverlay.inert = true;
   indexDrawer.inert = true;
+  switcherEl.inert = true;
+  idlePrompt.inert = true;
+  btnSkip.disabled = true;
 
   // =========================================================================
   // 1. State
@@ -149,9 +156,35 @@
   }
 
   // =========================================================================
-  // 2. Stage 1 — 3D Black-Ink Camera Entrance
+  // 2. Stage 1 — Strict Hero Preload Gate & 3D Black-Ink Camera Entrance
   // =========================================================================
-  const engine = window.createBlueprint3DEngine ? window.createBlueprint3DEngine(canvas) : null;
+  const DEEP_LINK_RE = /^#\/(about|products|prints|admin|thumbs)$/;
+  const HAS_DEEP_LINK = DEEP_LINK_RE.test(window.location.hash || '');
+  const HERO_WEIGHTS = [0.42, 0.34, 0.24];
+  const HERO_PRELOAD_TIMEOUT_MS = 8000;
+  const WARM_CACHE_THRESHOLD_MS = 100;
+
+  let archiveStarted = false;
+  function ensureArchiveStarted() {
+    if (archiveStarted) return;
+    archiveStarted = true;
+    loadArchive();
+  }
+
+  let resolveRoll1Ready = null;
+  let roll1ReadySettled = false;
+  const roll1FirstPhotoReady = new Promise((resolve) => {
+    resolveRoll1Ready = () => {
+      if (roll1ReadySettled) return;
+      roll1ReadySettled = true;
+      resolve();
+    };
+  });
+
+  // Compile shaders & upload CAD geometry eagerly in standby (frame-0 blank until hero decode)
+  const engine = window.createBlueprint3DEngine
+    ? window.createBlueprint3DEngine(canvas, { autoStart: false })
+    : null;
 
   function playShutterSound() {
     try {
@@ -186,14 +219,48 @@
     } catch (_) {}
   }
 
-  heroPhotosMount.innerHTML = HERO_MEDIA.map((h, i) => `
-    <img class="hero-photo" data-hero-idx="${i}" src="${h.src}" alt="${h.alt}" />
-  `).join('');
-  const heroImgs = Array.from(heroPhotosMount.querySelectorAll('.hero-photo'));
+  function setSwitcherVisible(visible) {
+    const show = Boolean(visible);
+    switcherEl.classList.toggle('is-visible', show);
+    switcherEl.inert = !show;
+    switcherEl.setAttribute('aria-hidden', String(!show));
+    if (!show && switcherEl.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+  }
 
-  let animState = 'drawing';
+  function setIdlePromptVisible(visible) {
+    const show = Boolean(visible);
+    idlePrompt.classList.toggle('is-visible', show);
+    idlePrompt.inert = !show;
+    idlePrompt.setAttribute('aria-hidden', String(!show));
+    if (!show && idlePrompt.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+  }
+
+  function setSkipVisible(visible) {
+    const show = Boolean(visible);
+    btnSkip.classList.toggle('is-visible', show);
+    btnSkip.disabled = !show;
+    btnSkip.setAttribute('aria-hidden', String(!show));
+    if (!show && document.activeElement === btnSkip) {
+      btnSkip.blur();
+    }
+  }
+
+  let heroImgs = [];
+  let heroMounted = false;
+  let heroPreloadState = 'idle'; // 'idle' | 'loading' | 'ready'
+  let heroLoadedMask = [false, false, false];
+  let heroStageProgress = [0, 0, 0];
+  let heroPreloadPromise = null;
+
+  let animState = 'preloading'; // 'preloading' | 'drawing' | 'idle' | 'flipping' | 'zooming' | 'slideshow' | 'exiting' | 'done'
+  let introCycleToken = 0;
   let timers = [];
   let introShowRaf = 0;
+  let preloaderRaf = 0;
 
   function clearAllTimers() {
     timers.forEach((t) => clearTimeout(t));
@@ -206,74 +273,632 @@
     return id;
   }
 
-  function showHeroSlide(idx) {
-    heroImgs.forEach((img, i) => img.classList.toggle('is-active', i === idx));
+  function delay(ms) {
+    return new Promise((resolve) => {
+      schedule(resolve, ms);
+    });
   }
 
-  function triggerShutterFlash(cb) {
+  function renderPreloaderProgress(value) {
+    const clamped = Math.max(0, Math.min(1, value));
+    const pct = Math.round(clamped * 100);
+    if (preloaderPct) preloaderPct.textContent = `${pct}%`;
+    if (preloaderFill) preloaderFill.style.transform = `scaleX(${clamped.toFixed(4)})`;
+  }
+
+  function resetPreloaderVisual() {
+    if (preloaderRaf) {
+      cancelAnimationFrame(preloaderRaf);
+      preloaderRaf = 0;
+    }
+    if (!introPreloader) return;
+    introPreloader.classList.remove('is-hidden', 'is-exiting', 'is-fast-exit');
+    introPreloader.inert = false;
+    introPreloader.setAttribute('aria-hidden', 'false');
+    if (preloaderFill) {
+      preloaderFill.classList.remove('is-retracting');
+      preloaderFill.style.transformOrigin = '';
+      preloaderFill.style.transform = 'scaleX(0)';
+    }
+    if (preloaderPct) preloaderPct.textContent = '0%';
+  }
+
+  function hidePreloaderImmediate(fast) {
+    if (preloaderRaf) {
+      cancelAnimationFrame(preloaderRaf);
+      preloaderRaf = 0;
+    }
+    if (!introPreloader) return;
+    if (fast) introPreloader.classList.add('is-fast-exit');
+    introPreloader.classList.add('is-hidden');
+    introPreloader.inert = true;
+    introPreloader.setAttribute('aria-hidden', 'true');
+  }
+
+  function mountHeroImages() {
+    if (heroMounted) return heroImgs;
+    heroMounted = true;
+    heroPhotosMount.innerHTML = HERO_MEDIA.map((h, i) => `
+      <img class="hero-photo" data-hero-idx="${i}" src="${h.src}" alt="${h.alt}" decoding="async" fetchpriority="high" />
+    `).join('');
+    heroImgs = Array.from(heroPhotosMount.querySelectorAll('.hero-photo'));
+    return heroImgs;
+  }
+
+  function waitForHeroImage(img, idx) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (ok) => {
+        if (settled) return;
+        settled = true;
+        heroLoadedMask[idx] = ok;
+        heroStageProgress[idx] = 1.0;
+        resolve({ idx, ok });
+      };
+
+      const decodeAndDone = () => {
+        heroStageProgress[idx] = 0.85;
+        if (typeof img.decode === 'function') {
+          img.decode().then(() => done(true), () => done(img.naturalWidth > 0));
+        } else {
+          done(true);
+        }
+      };
+
+      if (img.complete) {
+        if (img.naturalWidth > 0) {
+          decodeAndDone();
+        } else {
+          done(false);
+        }
+        return;
+      }
+
+      img.addEventListener('load', () => {
+        if (img.naturalWidth > 0) {
+          decodeAndDone();
+        } else {
+          done(false);
+        }
+      }, { once: true });
+
+      img.addEventListener('error', () => {
+        done(false);
+      }, { once: true });
+    });
+  }
+
+  function startHeroPreloadTask() {
+    if (heroPreloadPromise) return heroPreloadPromise;
+    heroPreloadState = 'loading';
+    const imgs = mountHeroImages();
+    const perImagePromises = imgs.map((img, i) => waitForHeroImage(img, i));
+    let timeoutId = null;
+    const timeoutPromise = new Promise((resolve) => {
+      timeoutId = setTimeout(() => resolve('timeout'), HERO_PRELOAD_TIMEOUT_MS);
+    });
+
+    heroPreloadPromise = Promise.race([
+      Promise.allSettled(perImagePromises),
+      timeoutPromise
+    ]).then(() => {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+      heroPreloadState = 'ready';
+      ensureArchiveStarted();
+    });
+
+    return heroPreloadPromise;
+  }
+
+  function beginCameraDrawing(cameraId) {
+    if (!state.introActive) return;
+    setSwitcherVisible(true);
+    setIdlePromptVisible(false);
+    setSkipVisible(false);
+    if (engine) {
+      animState = 'drawing';
+      void canvas.offsetWidth;
+      if (typeof cameraId === 'string' && cameraId) {
+        engine.setCamera(cameraId);
+      } else {
+        engine.replayDraw();
+      }
+    } else {
+      animState = 'idle';
+      setIdlePromptVisible(true);
+    }
+  }
+
+  function runHeroPreloadAndStart(token, cameraId) {
+    if (heroPreloadState === 'ready') {
+      hidePreloaderImmediate(true);
+      beginCameraDrawing(cameraId);
+      return;
+    }
+
+    animState = 'preloading';
+    setSwitcherVisible(false);
+    setIdlePromptVisible(false);
+    setSkipVisible(false);
+    resetPreloaderVisual();
+
+    const preloadStart = performance.now();
+    let allSettled = false;
+    let displayProgress = 0;
+    let lastTick = 0;
+    let exitStarted = false;
+
+    const triggerColdExit = () => {
+      if (exitStarted) return;
+      exitStarted = true;
+      if (token !== introCycleToken || !state.introActive || animState !== 'preloading') return;
+
+      if (reducedMotionMq.matches) {
+        hidePreloaderImmediate(true);
+        beginCameraDrawing(cameraId);
+        return;
+      }
+
+      // 120ms poised hold at 100%, then retract hairline right (420ms) & lift header (-6px)
+      schedule(() => {
+        if (token !== introCycleToken || !state.introActive || animState !== 'preloading') return;
+        if (preloaderFill) {
+          preloaderFill.style.transformOrigin = 'right center';
+          void preloaderFill.offsetWidth;
+          preloaderFill.classList.add('is-retracting');
+        }
+        if (introPreloader) introPreloader.classList.add('is-exiting');
+
+        // At +180ms into retract, dissolve preloader veil, reveal camera switcher, and begin 3D draw
+        schedule(() => {
+          if (token !== introCycleToken || !state.introActive || animState !== 'preloading') return;
+          hidePreloaderImmediate(false);
+          beginCameraDrawing(cameraId);
+        }, 180);
+      }, 120);
+    };
+
+    const tickPreloader = (now) => {
+      preloaderRaf = 0;
+      if (token !== introCycleToken || !state.introActive || animState !== 'preloading') return;
+
+      const elapsed = Math.max(0, now - preloadStart);
+      const realWeight =
+        heroStageProgress[0] * HERO_WEIGHTS[0] +
+        heroStageProgress[1] * HERO_WEIGHTS[1] +
+        heroStageProgress[2] * HERO_WEIGHTS[2];
+
+      let target;
+      if (allSettled) {
+        target = 1.0;
+      } else {
+        // Gentle asymptotic glide strictly capped below 94% until all 3 hero images settle
+        const trickle = 0.16 * (1 - Math.exp(-elapsed / 1200));
+        target = Math.min(0.93, realWeight + trickle);
+      }
+
+      const dt = lastTick > 0 ? Math.min(0.05, Math.max(0.001, (now - lastTick) / 1000)) : 0.016;
+      lastTick = now;
+
+      const speed = allSettled ? 20 : 8;
+      const alpha = 1 - Math.exp(-speed * dt);
+      displayProgress += (target - displayProgress) * alpha;
+
+      if (!allSettled && displayProgress > 0.93) {
+        displayProgress = 0.93;
+      }
+
+      if (allSettled && (1 - displayProgress < 0.008 || reducedMotionMq.matches)) {
+        displayProgress = 1.0;
+        renderPreloaderProgress(1.0);
+        triggerColdExit();
+        return;
+      }
+
+      renderPreloaderProgress(displayProgress);
+      preloaderRaf = requestAnimationFrame(tickPreloader);
+    };
+
+    preloaderRaf = requestAnimationFrame(tickPreloader);
+
+    startHeroPreloadTask().then(() => {
+      const settleElapsed = performance.now() - preloadStart;
+      allSettled = true;
+
+      if (token !== introCycleToken || !state.introActive || animState !== 'preloading') return;
+
+      if (reducedMotionMq.matches || settleElapsed <= WARM_CACHE_THRESHOLD_MS) {
+        if (preloaderRaf) {
+          cancelAnimationFrame(preloaderRaf);
+          preloaderRaf = 0;
+        }
+        displayProgress = 1.0;
+        renderPreloaderProgress(1.0);
+        hidePreloaderImmediate(true);
+        beginCameraDrawing(cameraId);
+      } else if (!preloaderRaf && !exitStarted) {
+        preloaderRaf = requestAnimationFrame(tickPreloader);
+      }
+    });
+  }
+
+  function getAvailableHeroIndices() {
+    const valid = [];
+    for (let i = 0; i < heroImgs.length; i++) {
+      const img = heroImgs[i];
+      if (img && img.complete && img.naturalWidth > 0 && heroLoadedMask[i]) {
+        valid.push(i);
+      }
+    }
+    return valid;
+  }
+
+  function getViewfinderScaleX() {
+    if (!vfFrame) return 1;
+    const tx = getComputedStyle(vfFrame).transform;
+    if (!tx || tx === 'none') return 1;
+    const match = tx.match(/^matrix(?:3d)?\(([^,]+)/);
+    if (!match) return 1;
+    const scaleX = parseFloat(match[1]);
+    return Number.isFinite(scaleX) ? scaleX : 1;
+  }
+
+  function hasPendingTransition(el, prop) {
+    if (!el || typeof el.getAnimations !== 'function') return false;
+    const anims = el.getAnimations();
+    for (let i = 0; i < anims.length; i++) {
+      const a = anims[i];
+      if (a.transitionProperty === prop && (a.pending || a.playState === 'pending' || a.startTime === null)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function ensureViewfinderExpanded(minScale) {
+    if (!vfStage) return;
+    const threshold = typeof minScale === 'number' ? minScale : 0.85;
+    const hasVisible = vfStage.classList.contains('is-visible');
+    const hasExpanded = vfStage.classList.contains('is-expanded');
+    const stageOpacity = hasVisible ? parseFloat(getComputedStyle(vfStage).opacity) : 0;
+    const needsStageSnap =
+      !hasVisible ||
+      !Number.isFinite(stageOpacity) ||
+      stageOpacity < 0.9 ||
+      hasPendingTransition(vfStage, 'opacity');
+    const scaleX = hasExpanded ? getViewfinderScaleX() : 0;
+    const needsFrameSnap =
+      !hasExpanded ||
+      scaleX < threshold ||
+      hasPendingTransition(vfFrame, 'transform');
+
+    if (needsStageSnap || needsFrameSnap) {
+      if (needsStageSnap) vfStage.style.transition = 'none';
+      if (needsFrameSnap && vfFrame) vfFrame.style.transition = 'none';
+      vfStage.classList.add('is-visible', 'is-expanded');
+      void (vfFrame || vfStage).offsetWidth;
+      if (needsFrameSnap && vfFrame) vfFrame.style.transition = '';
+      if (needsStageSnap) vfStage.style.transition = '';
+    } else {
+      vfStage.classList.add('is-visible', 'is-expanded');
+    }
+  }
+
+  function showHeroSlide(idx) {
+    heroImgs.forEach((img, i) => {
+      img.style.transition = 'none';
+      img.classList.toggle('is-active', i === idx);
+    });
+    if (vfFrame) void vfFrame.offsetWidth;
+    heroImgs.forEach((img) => {
+      img.style.transition = '';
+    });
+  }
+
+  function ensurePhotoFrameSettled() {
+    if (!photoFrame) return;
+    const pfOp = parseFloat(getComputedStyle(photoFrame).opacity);
+    const stuck =
+      !Number.isFinite(pfOp) ||
+      pfOp < 0.99 ||
+      hasPendingTransition(photoFrame, 'opacity') ||
+      hasPendingTransition(photoFrame, 'transform');
+    if (stuck) {
+      photoFrame.style.transition = 'none';
+      photoFrame.classList.remove('is-stage-prep', 'is-stage-entering', 'is-stage-entering-skip');
+      void photoFrame.offsetWidth;
+      photoFrame.style.transition = '';
+    }
+  }
+
+  function triggerShutterFlash(token, cb) {
+    if (token !== introCycleToken || animState !== 'slideshow') return;
     mirrorBlackout.classList.add('is-closed');
     playShutterSound();
     schedule(() => {
+      if (token !== introCycleToken || animState !== 'slideshow') {
+        mirrorBlackout.classList.remove('is-closed');
+        return;
+      }
       if (cb) cb();
       mirrorBlackout.classList.remove('is-closed');
-    }, 115);
+      if (!reducedMotionMq.matches) {
+        schedule(() => {
+          if (token !== introCycleToken || animState !== 'slideshow') return;
+          if (!mirrorBlackout.classList.contains('is-closed')) {
+            const mbOp = parseFloat(getComputedStyle(mirrorBlackout).opacity);
+            if (!Number.isFinite(mbOp) || mbOp > 0.05 || hasPendingTransition(mirrorBlackout, 'opacity')) {
+              mirrorBlackout.style.transition = 'none';
+              void mirrorBlackout.offsetWidth;
+              mirrorBlackout.style.transition = '';
+            }
+          }
+        }, 120);
+      }
+    }, reducedMotionMq.matches ? 20 : 115);
+  }
+
+  async function beginCinematicGalleryHandover(token) {
+    if (token !== introCycleToken || !state.introActive || animState !== 'slideshow') return;
+    ensureArchiveStarted();
+
+    // Bounded <= 450ms decode wait for Roll 1 Photo #1 on #photo-main
+    if (!roll1ReadySettled && !reducedMotionMq.matches) {
+      await Promise.race([roll1FirstPhotoReady, delay(450)]);
+    }
+    if (token !== introCycleToken || !state.introActive || animState !== 'slideshow') return;
+
+    ensureViewfinderExpanded(0.995);
+    fitCurrentPhotoFrame();
+    finishIntro({ mode: 'cinematic' });
   }
 
   function startEntranceSequence() {
     if (!state.introActive) return;
     if (animState !== 'idle' && animState !== 'drawing') return;
     clearAllTimers();
+    const token = introCycleToken;
     animState = 'flipping';
 
-    idlePrompt.classList.remove('is-visible');
-    switcherEl.classList.remove('is-visible');
-    btnSkip.classList.add('is-visible');
+    setIdlePromptVisible(false);
+    setSwitcherVisible(false);
+    setSkipVisible(true);
 
     if (engine) engine.startFlipToRear();
 
-    schedule(() => {
-      animState = 'zooming';
-      if (engine) engine.startZoomIntoViewfinder();
-      vfStage.classList.add('is-visible');
-      requestAnimationFrame(() => {
-        if (state.introActive) vfStage.classList.add('is-expanded');
-      });
-    }, 1000);
+    const flipDuration = reducedMotionMq.matches ? 20 : 1000;
+    const slideshowStart = reducedMotionMq.matches ? 40 : 1950;
 
     schedule(() => {
+      if (token !== introCycleToken || !state.introActive || animState !== 'flipping') return;
+      animState = 'zooming';
+      setSwitcherVisible(false);
+      if (engine) engine.startZoomIntoViewfinder();
+      vfStage.classList.remove('is-exiting');
+      vfStage.classList.add('is-visible');
+      if (vfFrame) void vfFrame.offsetWidth;
+      vfStage.classList.add('is-expanded');
+    }, flipDuration);
+
+    schedule(() => {
+      if (token !== introCycleToken || !state.introActive || animState !== 'zooming') return;
       animState = 'slideshow';
-      triggerShutterFlash(() => showHeroSlide(0));
-      schedule(() => triggerShutterFlash(() => showHeroSlide(1)), 1150);
-      schedule(() => triggerShutterFlash(() => showHeroSlide(2)), 2300);
-      schedule(() => finishIntro(), 3350);
-    }, 1950);
+      setSwitcherVisible(false);
+      if (engine) engine.setDone();
+      ensureViewfinderExpanded(0.85);
+
+      const validSlides = getAvailableHeroIndices();
+      if (validSlides.length === 0) {
+        beginCinematicGalleryHandover(token);
+        return;
+      }
+
+      const slideGap = reducedMotionMq.matches ? 160 : 1150;
+      const finalDwell = reducedMotionMq.matches ? 160 : 1350; // 115ms shutter + 1,235ms visible dwell
+
+      validSlides.forEach((heroIdx, step) => {
+        const triggerAt = step * slideGap;
+        const runSlide = () => {
+          if (token !== introCycleToken || !state.introActive || animState !== 'slideshow') return;
+          triggerShutterFlash(token, () => {
+            ensureViewfinderExpanded(step === 0 ? 0.85 : 0.995);
+            showHeroSlide(heroIdx);
+          });
+        };
+        if (triggerAt === 0) {
+          runSlide();
+        } else {
+          schedule(runSlide, triggerAt);
+        }
+      });
+
+      const endAt = (validSlides.length - 1) * slideGap + finalDwell;
+      schedule(() => {
+        if (token !== introCycleToken || !state.introActive || animState !== 'slideshow') return;
+        beginCinematicGalleryHandover(token);
+      }, endAt);
+    }, slideshowStart);
   }
 
-  function finishIntro() {
+  function finishIntro(opts) {
+    const mode = (opts && opts.mode) || 'skip';
+    const token = ++introCycleToken;
+
     if (introShowRaf) {
       cancelAnimationFrame(introShowRaf);
       introShowRaf = 0;
     }
+    if (preloaderRaf) {
+      cancelAnimationFrame(preloaderRaf);
+      preloaderRaf = 0;
+    }
     clearAllTimers();
-    animState = 'done';
-    state.introActive = false;
+    ensureArchiveStarted();
+
+    setSkipVisible(false);
+    setIdlePromptVisible(false);
+    setSwitcherVisible(false);
+    mirrorBlackout.classList.remove('is-closed');
     if (engine) engine.setDone();
 
-    btnSkip.classList.remove('is-visible');
-    idlePrompt.classList.remove('is-visible');
-    switcherEl.classList.remove('is-visible');
-    mirrorBlackout.classList.remove('is-closed');
+    // Instant cut for hash deep links or reduced-motion preference
+    if (mode === 'instant' || reducedMotionMq.matches) {
+      animState = 'done';
+      state.introActive = false;
 
-    document.body.classList.remove('is-intro-active');
-    syncOverlayBodyState();
-    introStage.classList.add('is-hidden');
-    schedule(() => {
-      if (!state.introActive) {
+      hidePreloaderImmediate(true);
+      vfStage.classList.remove('is-exiting');
+      photoFrame.classList.remove('is-stage-prep', 'is-stage-entering', 'is-stage-entering-skip');
+      ensurePhotoFrameSettled();
+      document.body.classList.remove('is-intro-active', 'is-stage-revealing');
+      syncOverlayBodyState();
+
+      introStage.classList.add('is-hidden');
+      if (mode === 'instant') {
         introStage.hidden = true;
+      } else {
+        schedule(() => {
+          if (token === introCycleToken && !state.introActive) {
+            introStage.hidden = true;
+          }
+        }, 20);
       }
-    }, reducedMotionMq.matches ? 20 : 760);
 
+      fitCurrentPhotoFrame();
+      return;
+    }
+
+    // Silky 3-Beat Hero-3 -> Roll 1 Gallery Handover
+    if (mode === 'cinematic') {
+      animState = 'exiting';
+      hidePreloaderImmediate(true);
+      fitCurrentPhotoFrame();
+
+      // Beat 1 (0 -> 520ms): Hero #3 exhales into #EAECEB while Skip clears (0 -> 260ms)
+      vfStage.classList.add('is-exiting');
+      photoFrame.classList.remove('is-stage-entering', 'is-stage-entering-skip');
+      photoFrame.classList.add('is-stage-prep');
+
+      // Beat 2 (360 -> 1,140ms): Seamless #EAECEB breath + .photo-frame bloom
+      schedule(() => {
+        if (token !== introCycleToken) return;
+        introStage.classList.add('is-hidden');
+        void photoFrame.offsetWidth;
+        photoFrame.classList.remove('is-stage-prep');
+        photoFrame.classList.add('is-stage-entering');
+      }, 360);
+
+      // Beat 3 (580 -> 1,310ms): Staggered #stage-meta & #main-header (+110ms) arrival
+      schedule(() => {
+        if (token !== introCycleToken) return;
+        document.body.classList.remove('is-intro-active');
+        document.body.classList.add('is-stage-revealing');
+      }, 580);
+
+      // Guard against Blink compositor backlog leaving Beat 2 opacity pending: true
+      schedule(() => {
+        if (token !== introCycleToken) return;
+        if (
+          !photoFrame.classList.contains('is-stage-prep') &&
+          (hasPendingTransition(photoFrame, 'opacity') || hasPendingTransition(photoFrame, 'transform'))
+        ) {
+          ensurePhotoFrameSettled();
+        }
+      }, 620);
+
+      // Unlock interactive gallery at T = 760ms
+      schedule(() => {
+        if (token !== introCycleToken) return;
+        animState = 'done';
+        state.introActive = false;
+        syncOverlayBodyState();
+      }, 760);
+
+      // Hide intro-stage DOM once opacity fade finishes (360 + 480 = 840ms)
+      schedule(() => {
+        if (token !== introCycleToken || state.introActive) return;
+        introStage.hidden = true;
+      }, 880);
+
+      // Clean up transient handover classes after Beat 3 completes (690 + 620 = 1,310ms)
+      schedule(() => {
+        if (token !== introCycleToken) return;
+        if (introShowRaf) {
+          cancelAnimationFrame(introShowRaf);
+          introShowRaf = 0;
+        }
+        photoFrame.classList.remove('is-stage-prep', 'is-stage-entering', 'is-stage-entering-skip');
+        ensurePhotoFrameSettled();
+        document.body.classList.remove('is-stage-revealing');
+        vfStage.classList.remove('is-exiting');
+      }, 1360);
+      return;
+    }
+
+    // Direct Skip (Skip -> button or Escape — exits cleanly from active state without snapping to Hero #3)
+    animState = 'exiting';
+    hidePreloaderImmediate(false);
     fitCurrentPhotoFrame();
+
+    photoFrame.classList.remove('is-stage-entering', 'is-stage-entering-skip');
+    photoFrame.classList.add('is-stage-prep');
+
+    introShowRaf = requestAnimationFrame(() => {
+      introShowRaf = 0;
+      if (token !== introCycleToken || state.indexOpen || state.thumbsOpen || introStage.hidden) return;
+      introStage.classList.add('is-hidden');
+      void photoFrame.offsetWidth;
+      photoFrame.classList.remove('is-stage-prep');
+      photoFrame.classList.add('is-stage-entering-skip');
+    });
+
+    schedule(() => {
+      if (token !== introCycleToken) return;
+      document.body.classList.remove('is-intro-active');
+      document.body.classList.add('is-stage-revealing');
+    }, 140);
+
+    schedule(() => {
+      if (token !== introCycleToken) return;
+      animState = 'done';
+      state.introActive = false;
+      syncOverlayBodyState();
+    }, 240);
+
+    schedule(() => {
+      if (token !== introCycleToken) return;
+      if (
+        !photoFrame.classList.contains('is-stage-prep') &&
+        (hasPendingTransition(photoFrame, 'opacity') || hasPendingTransition(photoFrame, 'transform'))
+      ) {
+        ensurePhotoFrameSettled();
+      }
+    }, 300);
+
+    schedule(() => {
+      if (token !== introCycleToken || state.introActive) return;
+      if (introShowRaf) {
+        cancelAnimationFrame(introShowRaf);
+        introShowRaf = 0;
+      }
+      introStage.classList.add('is-hidden');
+      photoFrame.classList.remove('is-stage-prep');
+      introStage.hidden = true;
+    }, 520);
+
+    schedule(() => {
+      if (token !== introCycleToken) return;
+      if (introShowRaf) {
+        cancelAnimationFrame(introShowRaf);
+        introShowRaf = 0;
+      }
+      introStage.classList.add('is-hidden');
+      introStage.hidden = true;
+      photoFrame.classList.remove('is-stage-prep', 'is-stage-entering-skip', 'is-stage-entering');
+      ensurePhotoFrameSettled();
+      document.body.classList.remove('is-stage-revealing');
+      vfStage.classList.remove('is-exiting');
+    }, 900);
   }
 
   function replayCameraIntro(cameraId) {
@@ -284,29 +909,63 @@
       cancelAnimationFrame(introShowRaf);
       introShowRaf = 0;
     }
+    if (preloaderRaf) {
+      cancelAnimationFrame(preloaderRaf);
+      preloaderRaf = 0;
+    }
     clearAllTimers();
+    const token = ++introCycleToken;
 
+    document.documentElement.classList.remove('is-deep-link');
+    document.body.classList.remove('is-stage-revealing');
+    photoFrame.classList.remove('is-stage-prep', 'is-stage-entering', 'is-stage-entering-skip');
+    ensurePhotoFrameSettled();
+    vfStage.style.transition = 'none';
+    if (vfFrame) vfFrame.style.transition = 'none';
+    mirrorBlackout.style.transition = 'none';
+    heroImgs.forEach((img) => {
+      img.style.transition = 'none';
+      img.classList.remove('is-active');
+    });
+    vfStage.classList.remove('is-visible', 'is-expanded', 'is-exiting');
+    mirrorBlackout.classList.remove('is-closed');
+    void (vfFrame || vfStage).offsetWidth;
+    if (vfFrame) vfFrame.style.transition = '';
+    vfStage.style.transition = '';
+    mirrorBlackout.style.transition = '';
+    heroImgs.forEach((img) => {
+      img.style.transition = '';
+    });
+    setSkipVisible(false);
+    setIdlePromptVisible(false);
+
+    const wasHidden = introStage.hidden || introStage.classList.contains('is-hidden');
     state.introActive = true;
-    animState = 'drawing';
     document.body.classList.add('is-intro-active');
     syncOverlayBodyState();
-    introStage.hidden = false;
-    introShowRaf = requestAnimationFrame(() => {
-      introShowRaf = 0;
-      if (state.introActive) {
-        introStage.classList.remove('is-hidden');
-      }
-    });
 
-    vfStage.classList.remove('is-visible', 'is-expanded');
-    btnSkip.classList.remove('is-visible');
-    idlePrompt.classList.remove('is-visible');
-    switcherEl.classList.add('is-visible');
-    heroImgs.forEach((img) => img.classList.remove('is-active'));
+    if (wasHidden) {
+      introStage.classList.add('is-hidden');
+      introStage.hidden = false;
+      void introStage.offsetWidth;
+      introShowRaf = requestAnimationFrame(() => {
+        introShowRaf = requestAnimationFrame(() => {
+          introShowRaf = 0;
+          if (token === introCycleToken && state.introActive) {
+            introStage.classList.remove('is-hidden');
+          }
+        });
+      });
+    } else {
+      introStage.hidden = false;
+      introStage.classList.remove('is-hidden');
+    }
 
-    if (engine) {
-      if (typeof cameraId === 'string' && cameraId) engine.setCamera(cameraId);
-      else engine.replayDraw();
+    if (heroPreloadState === 'ready') {
+      hidePreloaderImmediate(true);
+      beginCameraDrawing(cameraId);
+    } else {
+      runHeroPreloadAndStart(token, cameraId);
     }
   }
 
@@ -314,7 +973,7 @@
     engine.onDrawComplete(() => {
       if (animState === 'drawing' && state.introActive) {
         animState = 'idle';
-        idlePrompt.classList.add('is-visible');
+        setIdlePromptVisible(true);
       }
     });
   }
@@ -332,17 +991,19 @@
   });
 
   btnEnterVf.addEventListener('click', startEntranceSequence);
-  btnSkip.addEventListener('click', finishIntro);
+  btnSkip.addEventListener('click', () => finishIntro({ mode: 'skip' }));
   btnReplayCamera.addEventListener('click', () => replayCameraIntro());
 
   document.querySelectorAll('.cam-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (!state.introActive || animState === 'preloading') return;
       const id = btn.dataset.camera;
       document.querySelectorAll('.cam-btn').forEach((b) => {
         const active = b.dataset.camera === id;
         b.classList.toggle('is-active', active);
         b.setAttribute('aria-selected', String(active));
       });
+      // Switching camera models NEVER re-triggers the preloader
       replayCameraIntro(id);
     });
   });
@@ -477,6 +1138,11 @@
     clearTimeout(lqipDelayTimer);
     clearTimeout(maskSafetyTimer);
 
+    const isInitialIntroWarmup = state.introActive && !roll1ReadySettled;
+    if (!state.introActive && !roll1ReadySettled) {
+      resolveRoll1Ready();
+    }
+
     // Trust photo.aspectRatio (Rolls 12 & 20 have stale JSON width/height)
     currentPhotoAspect = Number(photo.aspectRatio) || 1.5;
     fitCurrentPhotoFrame();
@@ -539,24 +1205,38 @@
       photoMain.src = photo.src;
       photoMain.alt = photo.title || 'Photograph';
 
-      if (useMask && !maskUnmasked) {
-        photoMain.style.transition = 'none';
-        photoMain.classList.add('is-loaded');
-        photoThumb.classList.add('is-hidden');
-        requestAnimationFrame(() => {
-          if (token !== renderToken) return;
-          photoMain.style.transition = '';
-          revealMask();
-        });
-      } else {
-        void photoMain.offsetWidth;
-        photoMain.style.transition = '';
-        requestAnimationFrame(() => {
-          if (token !== renderToken) return;
+      const commitDisplay = () => {
+        if (token !== renderToken) return;
+        if (useMask && !maskUnmasked) {
+          photoMain.style.transition = 'none';
           photoMain.classList.add('is-loaded');
           photoThumb.classList.add('is-hidden');
-          revealMask();
-        });
+          requestAnimationFrame(() => {
+            if (token !== renderToken) return;
+            photoMain.style.transition = '';
+            revealMask();
+          });
+        } else {
+          void photoMain.offsetWidth;
+          photoMain.style.transition = '';
+          requestAnimationFrame(() => {
+            if (token !== renderToken) return;
+            photoMain.classList.add('is-loaded');
+            photoThumb.classList.add('is-hidden');
+            revealMask();
+          });
+        }
+
+        if (isInitialIntroWarmup) {
+          resolveRoll1Ready();
+          preloadAround(state.currentIndex);
+        }
+      };
+
+      if (isInitialIntroWarmup && typeof photoMain.decode === 'function') {
+        photoMain.decode().catch(() => {}).then(commitDisplay);
+      } else {
+        commitDisplay();
       }
     };
 
@@ -579,11 +1259,17 @@
         photoThumb.classList.remove('is-hidden');
       }
       revealMask();
+      if (isInitialIntroWarmup) {
+        resolveRoll1Ready();
+        preloadAround(state.currentIndex);
+      }
     };
 
     loader.src = photo.src;
 
-    preloadAround(state.currentIndex);
+    if (!isInitialIntroWarmup) {
+      preloadAround(state.currentIndex);
+    }
     highlightCurrentThumb();
   }
 
@@ -829,7 +1515,7 @@
   });
 
   // =========================================================================
-  // 5. Full-Screen White Contact Sheet Overlay (Thumbs — Choreographed Veil)
+  // 5. Full-Screen Archival Contact Sheet Overlay (Thumbs — Choreographed Veil)
   // =========================================================================
   let thumbsObserver = null;
   let thumbsToken = 0;
@@ -1004,6 +1690,13 @@
 
   function openThumbs() {
     if (state.indexOpen) closeIndex();
+    if (introShowRaf) {
+      cancelAnimationFrame(introShowRaf);
+      introShowRaf = 0;
+      if (!state.introActive) introStage.classList.add('is-hidden');
+    }
+    document.body.classList.remove('is-stage-revealing');
+    photoFrame.classList.remove('is-stage-prep', 'is-stage-entering', 'is-stage-entering-skip');
     hideCursor();
     clearThumbsTimers();
     const token = ++thumbsToken;
@@ -1063,7 +1756,7 @@
   btnCloseThumbs.addEventListener('click', closeThumbs);
 
   // =========================================================================
-  // 6. Right-Half White Index Drawer (Works / About / Prints / Admin)
+  // 6. Right-Half Archival Index Drawer (Works / About / Prints / Admin)
   // =========================================================================
   const indexBodyEl = document.querySelector('.index-body');
   let tabToken = 0;
@@ -1146,6 +1839,13 @@
 
   function openIndex(tabName) {
     if (state.thumbsOpen) closeThumbs();
+    if (introShowRaf) {
+      cancelAnimationFrame(introShowRaf);
+      introShowRaf = 0;
+      if (!state.introActive) introStage.classList.add('is-hidden');
+    }
+    document.body.classList.remove('is-stage-revealing');
+    photoFrame.classList.remove('is-stage-prep', 'is-stage-entering', 'is-stage-entering-skip');
     hideCursor();
     clearTimeout(indexSettleTimer);
     indexOpenSettled = false;
@@ -1499,7 +2199,7 @@
     if (e.key === 'Escape') {
       if (state.indexOpen) closeIndex();
       else if (state.thumbsOpen) closeThumbs();
-      else if (state.introActive) finishIntro();
+      else if (state.introActive && animState !== 'exiting') finishIntro({ mode: 'skip' });
       return;
     }
 
@@ -1527,16 +2227,16 @@
   function checkInitialHash() {
     const h = (window.location.hash || '').replace(/^#/, '');
     if (h === '/about') {
-      finishIntro();
+      if (state.introActive) finishIntro({ mode: 'instant' });
       openIndex('about');
     } else if (h === '/products' || h === '/prints') {
-      finishIntro();
+      if (state.introActive) finishIntro({ mode: 'instant' });
       openIndex('prints');
     } else if (h === '/admin') {
-      finishIntro();
+      if (state.introActive) finishIntro({ mode: 'instant' });
       openIndex('admin');
     } else if (h === '/thumbs') {
-      finishIntro();
+      if (state.introActive) finishIntro({ mode: 'instant' });
       openThumbs();
     }
   }
@@ -1577,9 +2277,16 @@
     } catch (err) {
       console.error('[GibsonFilm] Failed to load archive:', err);
       stageSetName.textContent = 'Gibson Film';
+      resolveRoll1Ready();
+      if (HAS_DEEP_LINK) checkInitialHash();
     }
   }
 
   initThumbsObserver();
-  loadArchive();
+  if (HAS_DEEP_LINK) {
+    finishIntro({ mode: 'instant' });
+    ensureArchiveStarted();
+  } else {
+    runHeroPreloadAndStart(introCycleToken);
+  }
 })();

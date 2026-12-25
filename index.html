@@ -8,21 +8,41 @@
   <meta property="og:title" content="Gibson Film" />
   <meta property="og:description" content="35mm film photography archive from Taiwan and beyond." />
   <meta property="og:type" content="website" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23ffffff'/><circle cx='16' cy='16' r='7' fill='none' stroke='%23000000' stroke-width='2.2'/></svg>" />
+  <meta name="theme-color" content="#EAECEB" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23eaeceb'/><circle cx='16' cy='16' r='7' fill='none' stroke='%23000000' stroke-width='2.2'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin />
+  <script>
+    (function () {
+      var isDeepLink = /^#\/(about|products|prints|admin|thumbs)$/.test(window.location.hash || '');
+      if (isDeepLink) {
+        document.documentElement.classList.add('is-deep-link');
+        return;
+      }
+      var head = document.head;
+      ['./images/hero-1.webp', './images/hero-2.webp', './images/hero-3.webp'].forEach(function (href) {
+        var link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'image';
+        link.href = href;
+        link.setAttribute('fetchpriority', 'high');
+        head.appendChild(link);
+      });
+    })();
+  </script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body class="is-intro-active">
   <!-- ======================================================================
-       STAGE 1: 3D Black-Ink Architectural Camera Entrance (Pure White Paper)
+       STAGE 1: 3D Black-Ink Architectural Camera Entrance (#EAECEB Paper)
        ====================================================================== -->
   <section id="intro-stage" class="intro-stage" aria-label="3D Camera Technical Drawing Entrance">
     <canvas id="blueprint-canvas" class="blueprint-canvas" aria-label="Interactive 3D Technical Line-Art Camera"></canvas>
 
-    <!-- Minimal Top Camera Switcher (Camera Names Only, Pure Black on White) -->
-    <nav id="camera-switcher" class="camera-switcher is-visible" aria-label="Camera models">
+    <!-- Minimal Top Camera Switcher (Camera Names Only, Pure Black on #EAECEB) -->
+    <nav id="camera-switcher" class="camera-switcher" aria-label="Camera models" aria-hidden="true" inert>
       <button class="cam-btn is-active" data-camera="canon-a1" type="button" role="tab" aria-selected="true">Canon A-1</button>
       <span class="nav-hairline" aria-hidden="true"></span>
       <button class="cam-btn" data-camera="genba-kantoku" type="button" role="tab" aria-selected="false">現場監督 28WB</button>
@@ -37,7 +57,7 @@
     </div>
 
     <!-- Bottom Minimal Idle Prompt -->
-    <div id="idle-prompt" class="idle-prompt">
+    <div id="idle-prompt" class="idle-prompt" aria-hidden="true" inert>
       <button id="btn-enter-vf" class="enter-vf-btn" type="button">
         <span>Enter Gallery</span>
         <span aria-hidden="true">↓</span>
@@ -46,11 +66,24 @@
     </div>
 
     <!-- Skip Intro Button -->
-    <button id="btn-skip" class="skip-btn" type="button">Skip →</button>
+    <button id="btn-skip" class="skip-btn" type="button" disabled aria-hidden="true">Skip →</button>
+
+    <!-- Editorial Hairline Preloader (Simplified Style A: Gibson Film + % + 1px Ink Rule) -->
+    <div id="intro-preloader" class="intro-preloader" role="status" aria-live="polite" aria-label="Loading gallery">
+      <div class="preloader-inner">
+        <div class="preloader-header">
+          <span class="preloader-title">Gibson Film</span>
+          <span id="preloader-pct" class="preloader-pct">0%</span>
+        </div>
+        <div class="preloader-track" aria-hidden="true">
+          <div id="preloader-fill" class="preloader-fill"></div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- ======================================================================
-       STAGE 2: Jack Davison Monograph Single-Photo Viewer (Pure White Canvas)
+       STAGE 2: Jack Davison Monograph Single-Photo Viewer (#EAECEB Canvas)
        ====================================================================== -->
   <main id="photo-stage" class="photo-stage" aria-label="Photography Viewer">
     <div id="photo-container" class="photo-container">
@@ -85,7 +118,7 @@
   </footer>
 
   <!-- ======================================================================
-       Full-Screen White Contact Sheet Overlay (Thumbs — Infinite Scroll)
+       Full-Screen Archival Contact Sheet Overlay (Thumbs — Infinite Scroll)
        ====================================================================== -->
   <section id="thumbs-overlay" class="thumbs-overlay" aria-label="Thumbnail contact sheet" aria-hidden="true">
     <div id="thumbs-backdrop" class="thumbs-backdrop" aria-hidden="true"></div>
@@ -104,7 +137,7 @@
   </section>
 
   <!-- ======================================================================
-       Right-Half White Index Drawer (Works / About / Prints / Camera 3D / Admin)
+       Right-Half Archival Index Drawer (Works / About / Prints / Camera 3D / Admin)
        ====================================================================== -->
   <aside id="index-drawer" class="index-drawer" role="dialog" aria-modal="true" aria-label="Archive Index" aria-hidden="true">
     <div id="index-backdrop" class="index-backdrop"></div>

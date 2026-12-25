@@ -3,7 +3,16 @@
 (function (global) {
   'use strict';
 
-  function createBlueprint3DEngine(canvas) {
+  function createBlueprint3DEngine(canvas, options) {
+    const opts = options || {};
+    const autoStart = opts.autoStart !== false;
+    const reducedMotionMq = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+    function isReducedMotion() {
+      return Boolean(opts.reducedMotion || (reducedMotionMq && reducedMotionMq.matches));
+    }
+
     const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false }) ||
                canvas.getContext('experimental-webgl', { antialias: true, alpha: true, premultipliedAlpha: false });
     if (!gl) return null;
@@ -888,11 +897,11 @@
 
     let activeModelId = 'canon-a1';
     let drawProgress = 0;
-    let isDrawing = true;
+    let isDrawing = autoStart;
     let drawStartTime = performance.now();
     const DRAW_DURATION = 2150;
 
-    let phase = 'drawing'; // 'drawing' | 'idle' | 'flipping' | 'zooming' | 'done'
+    let phase = autoStart ? 'drawing' : 'standby'; // 'standby' | 'drawing' | 'idle' | 'flipping' | 'zooming' | 'done'
     let phaseStart = performance.now();
     let mouseX = 0, mouseY = 0, smoothMX = 0, smoothMY = 0;
     let onDrawCompleteCb = null;
@@ -944,21 +953,21 @@
     }
 
     function startLoop() {
-      if (rafId || phase === 'done') return;
+      if (rafId || phase === 'done' || phase === 'standby') return;
       lastTime = 0;
       rafId = requestAnimationFrame(render);
     }
 
     function render(now) {
       rafId = 0;
-      if (phase === 'done') return;
+      if (phase === 'done' || phase === 'standby') return;
 
       const dt = lastTime > 0 ? Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000)) : 0.016;
       lastTime = now;
       resize();
 
       if (isDrawing) {
-        const t = Math.min(1, (now - drawStartTime) / DRAW_DURATION);
+        const t = Math.min(1, Math.max(0, (now - drawStartTime) / DRAW_DURATION));
         drawProgress = (1 - Math.pow(1 - t, 2.3)) * 1.12;
         if (t >= 1) {
           isDrawing = false;
@@ -1037,14 +1046,14 @@
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
 
-      // Pass 1: Depth-Only Hidden-Line Occluder (Pure #ffffff Paper Background)
+      // Pass 1: Depth-Only Hidden-Line Occluder (#EAECEB Archival Paper Background)
       gl.useProgram(occProg);
       gl.colorMask(false, false, false, false);
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(1.6, 1.8);
       gl.uniformMatrix4fv(gl.getUniformLocation(occProg, 'uProj'), false, proj);
       gl.uniformMatrix4fv(gl.getUniformLocation(occProg, 'uView'), false, view);
-      gl.uniform4f(gl.getUniformLocation(occProg, 'uOccColor'), 1.0, 1.0, 1.0, 1.0);
+      gl.uniform4f(gl.getUniformLocation(occProg, 'uOccColor'), 0.9176, 0.9255, 0.9216, 1.0);
       const oPos = gl.getAttribLocation(occProg, 'aPos');
       gl.bindBuffer(gl.ARRAY_BUFFER, m.triBuf);
       gl.enableVertexAttribArray(oPos);
@@ -1081,12 +1090,18 @@
       gl.drawArrays(gl.LINES, 0, m.lineCount);
       gl.disable(gl.BLEND);
 
-      if (phase !== 'done') {
+      if (phase !== 'done' && phase !== 'standby') {
         rafId = requestAnimationFrame(render);
       }
     }
 
-    startLoop();
+    if (autoStart) {
+      startLoop();
+    } else {
+      resize();
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    }
 
     return {
       setCamera(id) {
@@ -1100,6 +1115,28 @@
       },
       replayDraw() {
         const m = models[activeModelId] || models['canon-a1'];
+        if (isReducedMotion()) {
+          stopLoop();
+          phase = 'idle';
+          isDrawing = false;
+          drawProgress = 1.15;
+          cam.az = -24;
+          cam.el = 15;
+          cam.dist = canvas.clientWidth < 680 ? 7.6 : 6.35;
+          cam.tx = m.defaultTarget[0];
+          cam.ty = m.defaultTarget[1];
+          cam.tz = m.defaultTarget[2];
+          cam.tAz = -24;
+          cam.tEl = 15;
+          cam.tDist = cam.dist;
+          cam.tTx = cam.tx;
+          cam.tTy = cam.ty;
+          cam.tTz = cam.tz;
+          render(performance.now());
+          stopLoop();
+          if (onDrawCompleteCb) onDrawCompleteCb();
+          return;
+        }
         phase = 'drawing';
         isDrawing = true;
         drawProgress = 0;
@@ -1129,8 +1166,13 @@
         startLoop();
       },
       setDone() {
+        const wasDone = phase === 'done';
         phase = 'done';
         stopLoop();
+        if (!wasDone && gl && (!gl.isContextLost || !gl.isContextLost())) {
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        }
       },
       onDrawComplete(cb) {
         onDrawCompleteCb = cb;
