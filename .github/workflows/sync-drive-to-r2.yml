@@ -1,0 +1,99 @@
+name: Sync Google Drive Photos to Cloudflare R2
+
+on:
+  schedule:
+    # Daily at 19:00 UTC = 03:00 AM Taiwan time (UTC+8)
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '試跑預覽（不寫入 R2、不刪檔、不修改 site-config.js）'
+        type: boolean
+        default: false
+      allow_mass_delete:
+        description: '允許刪除超過 50% 既有照片（僅在確認大幅刪減 Drive 照片時勾選）'
+        type: boolean
+        default: false
+
+concurrency:
+  group: sync-drive-to-r2
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: sync/package-lock.json
+
+      - name: Install sync dependencies
+        working-directory: sync
+        run: npm ci
+
+      - name: Validate required secrets
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          GDRIVE_ROOT_FOLDER_ID: ${{ secrets.GDRIVE_ROOT_FOLDER_ID }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+          R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
+        run: |
+          missing=()
+          for key in GDRIVE_SERVICE_ACCOUNT_JSON GDRIVE_ROOT_FOLDER_ID R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET_NAME R2_PUBLIC_URL; do
+            if [ -z "${!key}" ]; then
+              missing+=("$key")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::notice::Sync skipped because GitHub Secrets are not yet configured: ${missing[*]}. Follow docs/DRIVE_R2_SETUP.md to enable automated sync."
+            echo "SECRETS_READY=false" >> "$GITHUB_ENV"
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::error::Missing required GitHub Secrets: ${missing[*]}"
+              exit 1
+            fi
+          else
+            echo "SECRETS_READY=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run Google Drive -> Cloudflare R2 incremental sync
+        if: env.SECRETS_READY == 'true'
+        working-directory: sync
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          GDRIVE_ROOT_FOLDER_ID: ${{ secrets.GDRIVE_ROOT_FOLDER_ID }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+          R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          ALLOW_MASS_DELETE: ${{ inputs.allow_mass_delete || false }}
+          WRITE_SITE_CONFIG: 'true'
+        run: node ./sync-drive-to-r2.mjs
+
+      - name: Commit site-config.js if R2 endpoint or hero version changed
+        if: env.SECRETS_READY == 'true' && inputs.dry_run != true
+        run: |
+          if [ -n "$(git status --porcelain site-config.js)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add site-config.js
+            git commit -m "chore(sync): update site-config.js R2 endpoint / hero version"
+            git push origin HEAD:main
+          else
+            echo "site-config.js unchanged; no Git commit needed."
+          fi

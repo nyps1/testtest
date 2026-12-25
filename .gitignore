@@ -1,0 +1,6 @@
+sync/node_modules/
+.env
+.env.*
+service-account*.json
+*.pem
+.DS_Store

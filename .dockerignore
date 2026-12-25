@@ -5,3 +5,6 @@ README.md
 app.json
 Dockerfile
 .dockerignore
+.github
+sync
+docs

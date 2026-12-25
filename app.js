@@ -1,19 +1,38 @@
 (function () {
   'use strict';
 
-  const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com/nyps1/GibsonFilm/main/public';
+  const SITE_CONFIG = window.GIBSON_CONFIG || {};
+  const R2_PUBLIC_BASE = typeof SITE_CONFIG.r2PublicBase === 'string'
+    ? SITE_CONFIG.r2PublicBase.trim().replace(/\/+$/, '')
+    : '';
+  const USE_R2_HERO = Boolean(R2_PUBLIC_BASE && SITE_CONFIG.useR2Hero);
+  const HERO_VERSION_QS = USE_R2_HERO && SITE_CONFIG.heroVersion
+    ? `?v=${encodeURIComponent(SITE_CONFIG.heroVersion)}`
+    : '';
+  const GITHUB_RAW_BASE = (typeof SITE_CONFIG.fallbackRawBase === 'string' && SITE_CONFIG.fallbackRawBase.trim().replace(/\/+$/, ''))
+    || 'https://raw.githubusercontent.com/nyps1/GibsonFilm/main/public';
+  const ACTIVE_MEDIA_BASE = R2_PUBLIC_BASE || GITHUB_RAW_BASE;
+
   const THUMBS_BATCH_SIZE = 60;
   const PRINTS_BATCH_SIZE = 12;
 
-  const HERO_MEDIA = [
+  const FALLBACK_HERO_MEDIA = [
     { src: './images/hero-1.webp', alt: 'Photo 1' },
     { src: './images/hero-2.webp', alt: 'Photo 2' },
     { src: './images/hero-3.webp', alt: 'Photo 3' }
   ];
 
+  const HERO_MEDIA = USE_R2_HERO
+    ? [1, 2, 3].map((n) => ({
+        src: `${R2_PUBLIC_BASE}/images/hero-${n}.webp${HERO_VERSION_QS}`,
+        fallbackSrc: `./images/hero-${n}.webp`,
+        alt: `Photo ${n}`
+      }))
+    : FALLBACK_HERO_MEDIA;
+
   const PRICE_MATRIX = { a5: 480, a4: 780, a3: 1200, a2: 1800 };
 
-  function encodePhotoUrl(rawUrl) {
+  function encodePhotoUrl(rawUrl, overrideBase) {
     if (!rawUrl || typeof rawUrl !== 'string') return '';
     let encoded = rawUrl;
     try {
@@ -22,7 +41,7 @@
       encoded = encodeURI(rawUrl).replace(/#/g, '%23').replace(/\+/g, '%2B');
     }
     if (encoded.startsWith('/images/')) {
-      return GITHUB_RAW_BASE + encoded;
+      return (overrideBase || ACTIVE_MEDIA_BASE) + encoded;
     }
     return encoded;
   }
@@ -328,6 +347,9 @@
   function waitForHeroImage(img, idx) {
     return new Promise((resolve) => {
       let settled = false;
+      let triedFallback = false;
+      const fallbackSrc = HERO_MEDIA[idx] && HERO_MEDIA[idx].fallbackSrc;
+
       const done = (ok) => {
         if (settled) return;
         settled = true;
@@ -345,26 +367,32 @@
         }
       };
 
-      if (img.complete) {
-        if (img.naturalWidth > 0) {
-          decodeAndDone();
-        } else {
-          done(false);
+      const handleError = () => {
+        if (fallbackSrc && !triedFallback) {
+          triedFallback = true;
+          img.src = fallbackSrc;
+          return;
         }
-        return;
-      }
+        done(false);
+      };
 
       img.addEventListener('load', () => {
         if (img.naturalWidth > 0) {
           decodeAndDone();
         } else {
-          done(false);
+          handleError();
         }
-      }, { once: true });
+      });
 
-      img.addEventListener('error', () => {
-        done(false);
-      }, { once: true });
+      img.addEventListener('error', handleError);
+
+      if (img.complete) {
+        if (img.naturalWidth > 0) {
+          decodeAndDone();
+        } else {
+          handleError();
+        }
+      }
     });
   }
 
@@ -2246,9 +2274,36 @@
   // =========================================================================
   async function loadArchive() {
     try {
-      const res = await fetch('./data/photos.json');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+      let data = null;
+      let mediaBase = ACTIVE_MEDIA_BASE;
+
+      if (R2_PUBLIC_BASE) {
+        try {
+          const r2Res = await fetch(`${R2_PUBLIC_BASE}/data/photos.json`, { cache: 'no-cache' });
+          if (!r2Res.ok) throw new Error(`HTTP ${r2Res.status}`);
+          data = await r2Res.json();
+        } catch (r2Err) {
+          console.warn('[GibsonFilm] Could not load R2 archive, falling back to bundled photos.json:', r2Err);
+          mediaBase = GITHUB_RAW_BASE;
+        }
+      }
+
+      if (!data) {
+        const res = await fetch('./data/photos.json');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        data = await res.json();
+        mediaBase = GITHUB_RAW_BASE;
+      }
+
+      if (data && typeof data.aboutImage === 'string' && data.aboutImage.trim()) {
+        const aboutImgEl = document.querySelector('.about-portrait');
+        if (aboutImgEl) {
+          aboutImgEl.addEventListener('error', () => {
+            aboutImgEl.src = './images/about/about-me.jpg';
+          }, { once: true });
+          aboutImgEl.src = encodePhotoUrl(data.aboutImage.trim(), mediaBase);
+        }
+      }
 
       const rawPhotos = Array.isArray(data) ? data : (data.photos || []);
       const rawCategories = Array.isArray(data)
@@ -2259,7 +2314,7 @@
         .map((p) => ({
           ...p,
           rawSrc: p.src,
-          src: encodePhotoUrl(p.src)
+          src: encodePhotoUrl(p.src, mediaBase)
         }))
         .sort((a, b) => (a.sortOrder ?? 99999) - (b.sortOrder ?? 99999));
 
