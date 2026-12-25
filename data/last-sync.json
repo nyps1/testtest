@@ -1,0 +1,14 @@
+{
+  "syncedAt": "2026-12-25T12:54:12.726Z",
+  "mode": "local-seed",
+  "trigger": "local-seed",
+  "rolls": 41,
+  "photos": 1548,
+  "reusedGallery": 0,
+  "processedGallery": 1548,
+  "failedGallery": 0,
+  "prunedFiles": 0,
+  "heroSource": "bundled",
+  "aboutSource": "bundled",
+  "bundleSizeMB": 326.19
+}
