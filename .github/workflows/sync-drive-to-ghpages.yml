@@ -1,0 +1,141 @@
+name: Sync Google Drive to GitHub Pages
+
+on:
+  schedule:
+    # Monthly automatic sync: 1st of each month at 19:00 UTC = 2nd of each month at 03:00 Asia/Taipei (UTC+8)
+    - cron: '0 19 1 * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '試跑預覽（僅掃描 Google Drive 並顯示差異，不改寫 gh-pages、不刪檔）'
+        type: boolean
+        default: false
+      allow_mass_delete:
+        description: '允許刪除超過 50% 既有照片（僅在確認大幅刪減 Drive 照片時勾選）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate required Google Drive secrets
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          GDRIVE_ROOT_FOLDER_ID: ${{ secrets.GDRIVE_ROOT_FOLDER_ID }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for key in GDRIVE_SERVICE_ACCOUNT_JSON GDRIVE_ROOT_FOLDER_ID; do
+            if [ -z "${!key:-}" ]; then
+              missing+=("$key")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::notice::Sync skipped because GitHub Secrets are not yet configured: ${missing[*]}. Follow docs/NEXT_STEPS_DRIVE_GHPAGES.md to enable automated sync."
+            echo "SECRETS_READY=false" >> "$GITHUB_ENV"
+            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+              echo "::error::Missing required GitHub Secrets: ${missing[*]}. Follow docs/NEXT_STEPS_DRIVE_GHPAGES.md."
+              exit 1
+            fi
+          else
+            echo "SECRETS_READY=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Setup Node.js 22
+        if: env.SECRETS_READY == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: sync/package-lock.json
+
+      - name: Install sync dependencies
+        if: env.SECRETS_READY == 'true'
+        working-directory: sync
+        run: npm ci
+
+      - name: Shallow-clone existing gh-pages into staging directory
+        if: env.SECRETS_READY == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/gh-pages-stage"
+          rm -rf "$STAGE"
+          REPO_URL="https://github.com/${GITHUB_REPOSITORY}.git"
+          AUTH_B64="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          echo "::add-mask::$AUTH_B64"
+          set +e
+          git -c "http.https://github.com/.extraheader=" \
+            -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH_B64" \
+            ls-remote --exit-code --heads "$REPO_URL" gh-pages >/dev/null
+          LS_RC=$?
+          set -e
+          if [ "$LS_RC" -eq 0 ]; then
+            git -c "http.https://github.com/.extraheader=" \
+              -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH_B64" \
+              clone --depth 1 --single-branch --branch gh-pages "$REPO_URL" "$STAGE"
+            rm -rf "$STAGE/.git"
+          elif [ "$LS_RC" -eq 2 ]; then
+            echo "::notice::Remote gh-pages branch does not exist yet; creating fresh staging directory."
+            mkdir -p "$STAGE"
+          else
+            echo "::error::git ls-remote failed (exit $LS_RC); aborting to protect live gh-pages."
+            exit "$LS_RC"
+          fi
+
+      - name: Run Google Drive -> gh-pages incremental sync
+        if: env.SECRETS_READY == 'true'
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          GDRIVE_ROOT_FOLDER_ID: ${{ secrets.GDRIVE_ROOT_FOLDER_ID }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          ALLOW_MASS_DELETE: ${{ inputs.allow_mass_delete || false }}
+          SYNC_TRIGGER: ${{ github.event_name }}
+        run: node ./sync/sync-drive-to-ghpages.mjs --target-dir="$RUNNER_TEMP/gh-pages-stage"
+
+      - name: Overlay latest frontend assets from main
+        if: env.SECRETS_READY == 'true' && inputs.dry_run != true
+        run: node ./sync/overlay-frontend.mjs --source-dir="$GITHUB_WORKSPACE" --target-dir="$RUNNER_TEMP/gh-pages-stage"
+
+      - name: Publish single orphan commit to gh-pages
+        if: env.SECRETS_READY == 'true' && inputs.dry_run != true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/gh-pages-stage"
+          REPO_URL="https://github.com/${GITHUB_REPOSITORY}.git"
+          AUTH_B64="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          echo "::add-mask::$AUTH_B64"
+
+          git -C "$STAGE" init -b gh-pages
+          git -C "$STAGE" config user.name "github-actions[bot]"
+          git -C "$STAGE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$STAGE" config core.compression 0
+          git -C "$STAGE" config pack.compression 0
+          git -C "$STAGE" config pack.window 0
+          git -C "$STAGE" config pack.depth 0
+          git -C "$STAGE" config http.postBuffer 524288000
+
+          git -C "$STAGE" add --all
+          git -C "$STAGE" commit -m "chore(sync): Google Drive -> gh-pages ($(date -u +%Y-%m-%d))"
+          git -C "$STAGE" -c "http.https://github.com/.extraheader=" \
+            -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH_B64" \
+            push --force "$REPO_URL" HEAD:refs/heads/gh-pages

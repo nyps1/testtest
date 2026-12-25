@@ -1,0 +1,96 @@
+name: Deploy Frontend to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'index.html'
+      - 'style.css'
+      - 'app.js'
+      - 'blueprint-3d.js'
+      - 'images/**'
+      - '.nojekyll'
+      - 'sync/overlay-frontend.mjs'
+      - '.github/workflows/deploy-frontend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Shallow-clone existing gh-pages into staging directory
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/gh-pages-stage"
+          rm -rf "$STAGE"
+          REPO_URL="https://github.com/${GITHUB_REPOSITORY}.git"
+          AUTH_B64="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          echo "::add-mask::$AUTH_B64"
+          set +e
+          git -c "http.https://github.com/.extraheader=" \
+            -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH_B64" \
+            ls-remote --exit-code --heads "$REPO_URL" gh-pages >/dev/null
+          LS_RC=$?
+          set -e
+          if [ "$LS_RC" -eq 0 ]; then
+            git -c "http.https://github.com/.extraheader=" \
+              -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH_B64" \
+              clone --depth 1 --single-branch --branch gh-pages "$REPO_URL" "$STAGE"
+            rm -rf "$STAGE/.git"
+          elif [ "$LS_RC" -eq 2 ]; then
+            echo "::notice::Remote gh-pages branch does not exist yet; creating fresh staging directory."
+            mkdir -p "$STAGE"
+          else
+            echo "::error::git ls-remote failed (exit $LS_RC); aborting to protect live gh-pages."
+            exit "$LS_RC"
+          fi
+
+      - name: Overlay latest frontend assets from main (preserving synced photos & data)
+        run: node ./sync/overlay-frontend.mjs --source-dir="$GITHUB_WORKSPACE" --target-dir="$RUNNER_TEMP/gh-pages-stage"
+
+      - name: Publish single orphan commit to gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/gh-pages-stage"
+          REPO_URL="https://github.com/${GITHUB_REPOSITORY}.git"
+          AUTH_B64="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          echo "::add-mask::$AUTH_B64"
+
+          git -C "$STAGE" init -b gh-pages
+          git -C "$STAGE" config user.name "github-actions[bot]"
+          git -C "$STAGE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$STAGE" config core.compression 0
+          git -C "$STAGE" config pack.compression 0
+          git -C "$STAGE" config pack.window 0
+          git -C "$STAGE" config pack.depth 0
+          git -C "$STAGE" config http.postBuffer 524288000
+
+          git -C "$STAGE" add --all
+          git -C "$STAGE" commit -m "chore(deploy): overlay frontend from main@${GITHUB_SHA::7}"
+          git -C "$STAGE" -c "http.https://github.com/.extraheader=" \
+            -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH_B64" \
+            push --force "$REPO_URL" HEAD:refs/heads/gh-pages

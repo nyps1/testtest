@@ -1,19 +1,20 @@
 {
-  "name": "gibsonfilm-drive-r2-sync",
-  "version": "1.0.0",
+  "name": "gibsonfilm-drive-ghpages-sync",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Incremental Google Drive to Cloudflare R2 WebP & metadata sync engine for GibsonFilm.",
+  "description": "Incremental Google Drive to GitHub Pages (gh-pages) WebP & metadata sync engine for GibsonFilm.",
   "scripts": {
-    "sync": "node ./sync-drive-to-r2.mjs",
-    "sync:dry-run": "node ./sync-drive-to-r2.mjs --dry-run",
+    "sync": "node ./sync-drive-to-ghpages.mjs",
+    "sync:dry-run": "node ./sync-drive-to-ghpages.mjs --dry-run",
+    "seed": "node ./seed-local-to-ghpages.mjs",
+    "overlay": "node ./overlay-frontend.mjs",
     "test": "node --test ./test/*.test.mjs"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.758.0",
     "googleapis": "^144.0.0",
     "sharp": "^0.33.5"
   }

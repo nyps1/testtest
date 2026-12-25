@@ -12,34 +12,15 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23eaeceb'/><circle cx='16' cy='16' r='7' fill='none' stroke='%23000000' stroke-width='2.2'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin />
-  <script src="./site-config.js"></script>
   <script>
     (function () {
-      var cfg = window.GIBSON_CONFIG || {};
-      var r2Base = typeof cfg.r2PublicBase === 'string' ? cfg.r2PublicBase.trim().replace(/\/+$/, '') : '';
-      var head = document.head;
-      if (r2Base) {
-        var preconnect = document.createElement('link');
-        preconnect.rel = 'preconnect';
-        preconnect.href = r2Base;
-        preconnect.crossOrigin = '';
-        head.appendChild(preconnect);
-      }
       var isDeepLink = /^#\/(about|products|prints|admin|thumbs)$/.test(window.location.hash || '');
       if (isDeepLink) {
         document.documentElement.classList.add('is-deep-link');
         return;
       }
-      var heroVersion = (r2Base && cfg.useR2Hero && cfg.heroVersion) ? ('?v=' + encodeURIComponent(cfg.heroVersion)) : '';
-      var heroHrefs = (r2Base && cfg.useR2Hero)
-        ? [
-            r2Base + '/images/hero-1.webp' + heroVersion,
-            r2Base + '/images/hero-2.webp' + heroVersion,
-            r2Base + '/images/hero-3.webp' + heroVersion
-          ]
-        : ['./images/hero-1.webp', './images/hero-2.webp', './images/hero-3.webp'];
-      heroHrefs.forEach(function (href) {
+      var head = document.head;
+      ['./images/hero-1.webp', './images/hero-2.webp', './images/hero-3.webp'].forEach(function (href) {
         var link = document.createElement('link');
         link.rel = 'preload';
         link.as = 'image';

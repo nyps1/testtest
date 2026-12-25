@@ -100,18 +100,6 @@ export function parseServiceAccountJson(raw) {
 }
 
 /**
- * Normalize a public R2 base URL (strip trailing slashes).
- */
-export function normalizeBaseUrl(rawUrl) {
-  const cleaned = String(rawUrl || '').trim().replace(/\/+$/, '');
-  if (!cleaned) return '';
-  if (!/^https?:\/\//i.test(cleaned)) {
-    throw new Error(`R2_PUBLIC_URL must start with https:// or http:// (got: "${cleaned}")`);
-  }
-  return cleaned;
-}
-
-/**
  * Determine whether a Drive file metadata entry represents a syncable photo.
  */
 export function isImageFile(file) {
@@ -134,23 +122,47 @@ export function getFileFingerprint(file) {
 }
 
 /**
- * Build a URL-safe, immutable R2 object key for a synced photo.
+ * Build an ASCII-safe, cache-busted relative path for a Google Drive synced gallery photo.
  */
-export function buildGalleryR2Key(driveFileId, fingerprint) {
-  const safeId = String(driveFileId).replace(/[^a-zA-Z0-9_-]/g, '');
-  const shortHash = String(fingerprint).replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'v1';
-  return `images/gallery/${safeId}_${shortHash}.webp`;
+export function buildDriveGalleryRelPath(driveFileId, fingerprint) {
+  const safeId = String(driveFileId || '').replace(/[^a-zA-Z0-9_-]/g, '') || 'file';
+  const shortHash = String(fingerprint || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'v1';
+  return `images/gallery/gd_${safeId}_${shortHash}.webp`;
 }
 
-export function buildAboutR2Key(driveFileId, fingerprint) {
-  const safeId = String(driveFileId).replace(/[^a-zA-Z0-9_-]/g, '');
-  const shortHash = String(fingerprint).replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'v1';
+/**
+ * Build an ASCII-safe, deterministic relative path for a locally seeded gallery photo.
+ */
+export function buildSeedGalleryRelPath(photoId, hash8) {
+  const padded = String(Math.max(0, Math.trunc(Number(photoId) || 0))).padStart(4, '0');
+  const shortHash = String(hash8 || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'v1';
+  return `images/gallery/seed_${padded}_${shortHash}.webp`;
+}
+
+/**
+ * Build an ASCII-safe relative path for a Google Drive synced _about portrait.
+ */
+export function buildDriveAboutRelPath(driveFileId, fingerprint) {
+  const safeId = String(driveFileId || '').replace(/[^a-zA-Z0-9_-]/g, '') || 'about';
+  const shortHash = String(fingerprint || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'v1';
   return `images/about/about-me_${safeId}_${shortHash}.webp`;
 }
 
 /**
- * Compute a deterministic 10-char version hash for the 3 hero slides so
- * browsers immediately pick up updated _hero images without stale cache.
+ * Convert a repo-relative asset path ("images/gallery/...") into a subpath-safe
+ * relative web URL ("./images/gallery/...") for photos.json.
+ */
+export function toRelativeWebPath(relPath) {
+  const cleaned = String(relPath || '')
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '')
+    .replace(/^\/+/, '');
+  return cleaned ? `./${cleaned}` : '';
+}
+
+/**
+ * Compute a deterministic 10-char version hash for the 3 hero slides.
  */
 export function computeHeroVersion(heroFiles) {
   if (!Array.isArray(heroFiles) || heroFiles.length < 3) return '';
@@ -190,30 +202,12 @@ export function assertSafetyGuard({ oldCount, newCount, allowMassDelete = false 
       'SAFETY_GUARD: Google Drive scan returned 0 gallery photos. Aborting sync so the live archive is never wiped.'
     );
   }
-  if (!allowMassDelete && oldCount >= 20 && newCount < Math.floor(oldCount * 0.5)) {
+  if (!allowMassDelete && oldCount >= 20 && newCount < oldCount * 0.5) {
     throw new Error(
       `SAFETY_GUARD: Gallery photo count dropped sharply from ${oldCount} to ${newCount} (>50% reduction). ` +
       'Verify Google Drive sharing/folders, or re-run manually with allow_mass_delete=true if intentional.'
     );
   }
-}
-
-/**
- * Generate the browser-loaded site-config.js contents.
- */
-export function generateSiteConfigJs({ r2PublicBase, useR2Hero, heroVersion }) {
-  const cleanBase = r2PublicBase ? String(r2PublicBase).replace(/\/+$/, '') : '';
-  const payload = {
-    r2PublicBase: cleanBase,
-    useR2Hero: Boolean(cleanBase && useR2Hero),
-    heroVersion: Boolean(cleanBase && useR2Hero) ? String(heroVersion || '') : '',
-    fallbackRawBase: 'https://raw.githubusercontent.com/nyps1/GibsonFilm/main/public'
-  };
-  return (
-    '// Auto-managed by GibsonFilm Google Drive -> Cloudflare R2 sync.\n' +
-    '// Leave r2PublicBase empty (\'\') to serve the bundled fallback archive.\n' +
-    `window.GIBSON_CONFIG = ${JSON.stringify(payload, null, 2)};\n`
-  );
 }
 
 /**

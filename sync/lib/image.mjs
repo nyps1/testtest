@@ -1,8 +1,24 @@
 import sharp from 'sharp';
 
+export const GALLERY_MAX_EDGE = 1600;
+export const GALLERY_WEBP_QUALITY = 78;
+export const THUMB_MAX_EDGE = 20;
+export const THUMB_WEBP_QUALITY = 30;
+export const HERO_MAX_EDGE = 1600;
+export const HERO_WEBP_QUALITY = 80;
+export const ABOUT_MAX_EDGE = 1600;
+export const ABOUT_WEBP_QUALITY = 80;
+
+export const COMPRESSION_SPEC = Object.freeze({
+  maxEdge: GALLERY_MAX_EDGE,
+  quality: GALLERY_WEBP_QUALITY,
+  format: 'webp',
+  thumbMaxEdge: THUMB_MAX_EDGE
+});
+
 /**
  * Convert an arbitrary photo buffer into an EXIF-oriented WebP gallery image
- * (max 1920px long edge, quality 82) plus a 20px LQIP base64 blur-up thumb.
+ * (max 1600px long edge, quality 78) plus a 20px LQIP base64 blur-up thumb.
  */
 export async function processGalleryImage(inputBuffer) {
   const base = sharp(inputBuffer, { failOn: 'none' }).rotate();
@@ -11,22 +27,27 @@ export async function processGalleryImage(inputBuffer) {
     base
       .clone()
       .resize({
-        width: 1920,
-        height: 1920,
+        width: GALLERY_MAX_EDGE,
+        height: GALLERY_MAX_EDGE,
         fit: 'inside',
         withoutEnlargement: true
       })
-      .webp({ quality: 82 })
+      .webp({ quality: GALLERY_WEBP_QUALITY })
       .toBuffer({ resolveWithObject: true }),
     base
       .clone()
-      .resize({ width: 20, height: 20, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 30 })
+      .resize({
+        width: THUMB_MAX_EDGE,
+        height: THUMB_MAX_EDGE,
+        fit: 'inside',
+        withoutEnlargement: true
+      })
+      .webp({ quality: THUMB_WEBP_QUALITY })
       .toBuffer()
   ]);
 
-  const width = mainOut.info.width || 1920;
-  const height = mainOut.info.height || 1280;
+  const width = mainOut.info.width || GALLERY_MAX_EDGE;
+  const height = mainOut.info.height || Math.round((GALLERY_MAX_EDGE * 2) / 3);
   const aspectRatio = Number((width / height).toFixed(4));
   const thumb = `data:image/webp;base64,${thumbBuf.toString('base64')}`;
 
@@ -40,18 +61,19 @@ export async function processGalleryImage(inputBuffer) {
 }
 
 /**
- * Convert a _hero photo buffer into a crisp WebP (max 2000px long edge, quality 84).
+ * Convert a _hero photo buffer into a crisp EXIF-oriented WebP
+ * (max 1600px long edge, quality 80).
  */
 export async function processHeroImage(inputBuffer) {
   const out = await sharp(inputBuffer, { failOn: 'none' })
     .rotate()
     .resize({
-      width: 2000,
-      height: 2000,
+      width: HERO_MAX_EDGE,
+      height: HERO_MAX_EDGE,
       fit: 'inside',
       withoutEnlargement: true
     })
-    .webp({ quality: 84 })
+    .webp({ quality: HERO_WEBP_QUALITY })
     .toBuffer({ resolveWithObject: true });
 
   return {
@@ -62,18 +84,19 @@ export async function processHeroImage(inputBuffer) {
 }
 
 /**
- * Convert an _about portrait buffer into WebP (max 1600px long edge, quality 84).
+ * Convert an _about portrait buffer into an EXIF-oriented WebP
+ * (max 1600px long edge, quality 80).
  */
 export async function processAboutImage(inputBuffer) {
   const out = await sharp(inputBuffer, { failOn: 'none' })
     .rotate()
     .resize({
-      width: 1600,
-      height: 1600,
+      width: ABOUT_MAX_EDGE,
+      height: ABOUT_MAX_EDGE,
       fit: 'inside',
       withoutEnlargement: true
     })
-    .webp({ quality: 84 })
+    .webp({ quality: ABOUT_WEBP_QUALITY })
     .toBuffer({ resolveWithObject: true });
 
   return {
